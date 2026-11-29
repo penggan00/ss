@@ -17,15 +17,12 @@ if [[ "${1:-}" == "del" ]]; then
     exit 2
   fi
 
-  read -r -p "确认删除站点及证书 $DOMAIN？输入 yes： " CONFIRM
-  [[ "$CONFIRM" == "yes" ]] || exit 0
-
   rm -f "/etc/nginx/sites-enabled/$DOMAIN.conf"
   rm -f "/etc/nginx/sites-available/$DOMAIN.conf"
 
   if [[ -f "/etc/letsencrypt/renewal/$DOMAIN.conf" ]] &&
      command -v certbot >/dev/null 2>&1; then
-    certbot delete --cert-name "$DOMAIN"
+    printf 'y\n' | certbot delete --cert-name "$DOMAIN"
   else
     echo "未找到 $DOMAIN 的 Certbot 配置，跳过证书删除。"
   fi
