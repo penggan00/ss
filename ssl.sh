@@ -21,7 +21,7 @@ if [[ "${1:-}" == "del" ]]; then
   rm -f "/etc/nginx/sites-available/$DOMAIN.conf"
 
   if [[ -f "/etc/letsencrypt/renewal/$DOMAIN.conf" ]] &&
-     command -v certbot >/dev/null 2>&1; then
+    command -v certbot >/dev/null 2>&1; then
     printf 'y\n' | certbot delete --cert-name "$DOMAIN"
   else
     echo "未找到 $DOMAIN 的 Certbot 配置，跳过证书删除。"
