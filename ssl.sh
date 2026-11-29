@@ -269,13 +269,13 @@ if systemctl list-unit-files certbot.timer --no-legend 2>/dev/null |
   systemctl enable --now certbot.timer
 fi
 
-echo
-echo "测试自动续签流程……"
-if certbot renew --dry-run; then
-  echo "续签演练成功。"
-else
-  echo "警告：续签演练失败，请检查 Certbot 输出。" >&2
-fi
+#echo
+#echo "测试自动续签流程……"
+#if certbot renew --dry-run; then
+#  echo "续签演练成功。"
+#else
+ # echo "警告：续签演练失败，请检查 Certbot 输出。" >&2
+#fi
 
 echo
 echo "证书凭据： $CF_CREDENTIAL"
