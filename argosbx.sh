@@ -953,6 +953,37 @@ fi
 xrsbout(){
 if [ -e "$HOME/agsbx/xr.json" ]; then
 sed -i '${s/,\s*$//}' "$HOME/agsbx/xr.json"
+if [ "$IS_ALPINE" = yes ] && [ -z "$warp" ]; then
+cat >> "$HOME/agsbx/xr.json" <<EOF
+  ],
+  "outbounds": [
+    {
+      "protocol": "freedom",
+      "tag": "direct",
+      "settings": {
+        "domainStrategy":"${xryx}"
+      }
+    }
+  ],
+  "routing": {
+    "domainStrategy": "IPOnDemand",
+    "rules": [
+      {
+        "type": "field",
+        "ip": [ ${xip} ],
+        "network": "tcp,udp",
+        "outboundTag": "${x1outtag}"
+      },
+      {
+        "type": "field",
+        "network": "tcp,udp",
+        "outboundTag": "${x2outtag}"
+      }
+    ]
+  }
+}
+EOF
+else
 cat >> "$HOME/agsbx/xr.json" <<EOF
   ],
   "outbounds": [
@@ -983,20 +1014,20 @@ cat >> "$HOME/agsbx/xr.json" <<EOF
           }
         ],
         "reserved": ${res}
-        }
+      }
     },
     {
       "tag":"warp-out",
       "protocol":"freedom",
-        "settings":{
+      "settings":{
         "domainStrategy":"${wxryx}"
-       },
-       "streamSettings":{
-         "sockopt":{
-           "dialerProxy":"x-warp-out"
-         }
-       }
-}
+      },
+      "streamSettings":{
+        "sockopt":{
+          "dialerProxy":"x-warp-out"
+        }
+      }
+    }
   ],
   "routing": {
     "domainStrategy": "IPOnDemand",
@@ -1016,6 +1047,7 @@ cat >> "$HOME/agsbx/xr.json" <<EOF
   }
 }
 EOF
+fi
 if pidof systemd >/dev/null 2>&1 && [ "$EUID" -eq 0 ]; then
 cat > /etc/systemd/system/xr.service <<EOF
 [Unit]
@@ -1076,6 +1108,34 @@ fi
 fi
 if [ -e "$HOME/agsbx/sb.json" ]; then
 sed -i '${s/,\s*$//}' "$HOME/agsbx/sb.json"
+if [ "$IS_ALPINE" = yes ] && [ -z "$warp" ]; then
+cat >> "$HOME/agsbx/sb.json" <<EOF
+  ],
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "action": "resolve",
+        "strategy": "${sbyx}"
+      },
+      {
+        "ip_cidr": [ ${sip} ],
+        "outbound": "${s1outtag}"
+      }
+    ],
+    "final": "${s2outtag}"
+  }
+}
+EOF
+else
 cat >> "$HOME/agsbx/sb.json" <<EOF
   ],
   "outbounds": [
@@ -1102,22 +1162,22 @@ cat >> "$HOME/agsbx/sb.json" <<EOF
             "0.0.0.0/0",
             "::/0"
           ],
-          "reserved": $res
+          "reserved": ${res}
         }
       ]
     }
   ],
   "route": {
     "rules": [
-       {
-          "action": "sniff"
-        },
-       {
-        "action": "resolve",
-         "strategy": "${sbyx}"
-       },
       {
-        "ip_cidr": [ ${sip} ],         
+        "action": "sniff"
+      },
+      {
+        "action": "resolve",
+        "strategy": "${sbyx}"
+      },
+      {
+        "ip_cidr": [ ${sip} ],
         "outbound": "${s1outtag}"
       }
     ],
@@ -1125,6 +1185,7 @@ cat >> "$HOME/agsbx/sb.json" <<EOF
   }
 }
 EOF
+fi
 if pidof systemd >/dev/null 2>&1 && [ "$EUID" -eq 0 ]; then
 cat > /etc/systemd/system/sb.service <<EOF
 [Unit]
