@@ -41,6 +41,12 @@ export warp=${warp:-''}
 export name=${name:-''}
 export oap=${oap:-''}
 v46url="https://icanhazip.com"
+IS_ALPINE=no
+if [ -f /etc/alpine-release ]; then
+    IS_ALPINE=yes
+    ALPINE_VERSION=$(cat /etc/alpine-release)
+    echo "检测到 Alpine Linux：$ALPINE_VERSION"
+fi
 # 固定内核配置：AMD64
 XRAY_PIN_VERSION="26.11.9"
 XRAY_PIN_SHA="e87bce586acdb9136aa5b1f1d9c8db9f1ea1d145b6d86368c7f6f662f9f6a66d"
@@ -227,6 +233,41 @@ upsingbox(){
         return 1
     fi
 
+    if [ "$IS_ALPINE" = yes ]; then
+        echo "Alpine使用官方musl兼容版Sing-box"
+
+        command -v apk >/dev/null 2>&1 || {
+            echo "缺少 apk，无法安装 Alpine Sing-box"
+            return 1
+        }
+
+        apk update >/dev/null 2>&1
+        apk add --no-cache sing-box sing-box-openrc || {
+            echo "Alpine Sing-box官方包安装失败"
+            return 1
+        }
+
+        if [ -x /usr/bin/sing-box ]; then
+            ln -sf /usr/bin/sing-box "$HOME/agsbx/sing-box"
+        else
+            echo "Alpine Sing-box包安装后找不到可执行文件"
+            return 1
+        fi
+
+        gotver=$("$HOME/agsbx/sing-box" version 2>/dev/null \
+            | awk '/version/{print $NF}')
+
+        if [ "$gotver" != "1.13.11" ]; then
+            echo "Alpine Sing-box版本校验失败"
+            echo "期望：1.13.11"
+            echo "实际：$gotver"
+            return 1
+        fi
+
+        echo "已安装Alpine Sing-box：$gotver"
+        return 0
+    fi
+
     url="$SINGBOX_PIN_URL"
     out="$HOME/agsbx/sing-box"
     tmp="$out.tmp.$$"
@@ -262,7 +303,7 @@ upsingbox(){
     gotver=$("$tmp" version 2>/dev/null | awk '/version/{print $NF}')
 
     if [ "$gotsha" != "$SINGBOX_PIN_SHA" ]; then
-        echo "Sing-box SHA-256 校验失败，拒绝安装"
+        echo "Sing-box SHA-256校验失败，拒绝安装"
         echo "期望：$SINGBOX_PIN_SHA"
         echo "实际：$gotsha"
         rm -f "$tmp"
@@ -278,14 +319,13 @@ upsingbox(){
     fi
 
     mv -f "$tmp" "$out" || {
-        echo "无法替换 Sing-box 内核文件"
+        echo "无法替换 Sing-box内核文件"
         rm -f "$tmp"
         return 1
     }
 
     chmod +x "$out"
-
-    echo "已安装固定版 Sing-box 内核：$gotver"
+    echo "已安装固定版Sing-box：$gotver"
     return 0
 }
 insuuid(){
@@ -571,9 +611,9 @@ fi
 installsb(){
 echo
 echo "=========启用Sing-box内核========="
-if [ ! -e "$HOME/agsbx/sing-box" ]; then
+if [ ! -x "$HOME/agsbx/sing-box" ]; then
     upsingbox || {
-        echo "固定版 Sing-box下载或校验失败，安装终止"
+        echo "Sing-box下载或校验失败，安装终止"
         exit 1
     }
 fi
@@ -1106,20 +1146,19 @@ systemctl daemon-reload >/dev/null 2>&1
 systemctl enable sb >/dev/null 2>&1
 systemctl start sb >/dev/null 2>&1
 elif command -v rc-service >/dev/null 2>&1 && [ "$EUID" -eq 0 ]; then
-
 cat > /etc/init.d/sing-box <<'EOF'
 #!/sbin/openrc-run
 description="Sing-box proxy service"
+name="sing-box"
 
-command="/root/agsbx/sing-box"
+command="/usr/bin/sing-box"
 command_args="run -c /root/agsbx/sb.json"
-
-command_background=yes
+command_background="yes"
 pidfile="/run/sing-box.pid"
 command_user="root"
+supervisor="supervise-daemon"
 
-supervisor=supervise-daemon
-respawn_delay=3   
+respawn_delay=3
 respawn_max=0
 respawn_timeout=30
 
@@ -1128,24 +1167,20 @@ depend() {
     after firewall
 }
 
+start_pre() {
+    /usr/bin/sing-box check -c /root/agsbx/sb.json
+}
+
 stop() {
     default_stop
-    if [ -f "${pidfile}" ]; then
-        rm -f "${pidfile}"
-    fi
+    rm -f /run/sing-box.pid
 }
 EOF
-# 2. 设置执行权限
-chmod +x /etc/init.d/sing-box
-# 3. 添加到默认运行级别
-rc-update add sing-box default
-# 4. 启动服务
-rc-service sing-box start
-#每日定时重启
-(crontab -l 2>/dev/null | grep -v "sing-box") | crontab -
-(crontab -l 2>/dev/null; echo "0 5 * * * /sbin/rc-service sing-box restart") | crontab -
-else
-nohup "$HOME/agsbx/sing-box" run -c "$HOME/agsbx/sb.json" >/dev/null 2>&1 &
+
+    chmod +x /etc/init.d/sing-box
+    rc-update del sing-box default >/dev/null 2>&1
+    rc-update add sing-box default
+    rc-service sing-box restart
 fi
 fi
 }
