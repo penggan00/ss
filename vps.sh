@@ -436,11 +436,6 @@ echo ""
 if [ "$OS_TYPE" = "alpine" ]; then
     echo "🐧 Alpine："
     echo "  OpenSSH：已配置"
-    echo "net.core.default_qdisc=fq" > /etc/sysctl.d/99-bbr.conf
-    echo "net.ipv4.tcp_congestion_control=bbr" >> /etc/sysctl.d/99-bbr.conf
-    sysctl -p /etc/sysctl.d/99-bbr.conf
-    rc-update add sysctl boot
-    echo "tcp_bbr" >> /etc/modules
     echo "  BBR：不安装"
 else
     echo "🐧 Debian/Ubuntu："
