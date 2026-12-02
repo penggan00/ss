@@ -1682,11 +1682,17 @@ systemctl disable "$svc" >/dev/null 2>&1
 done
 rm -rf /etc/systemd/system/{xr.service,sb.service,argo.service}
 elif command -v rc-service >/dev/null 2>&1; then
-for svc in sing-box xray argo; do
-rc-service "$svc" stop >/dev/null 2>&1
-rc-update del "$svc" default >/dev/null 2>&1
-done
-rm -rf /etc/init.d/{sing-box,xray,argo}
+    for svc in sing-box xray argo; do
+        rc-service "$svc" stop >/dev/null 2>&1
+        rc-update del "$svc" default >/dev/null 2>&1
+    done
+
+    # 仅 Alpine 卸载通过 apk 安装的 Sing-box 包
+    if [ "$IS_ALPINE" = yes ] && command -v apk >/dev/null 2>&1; then
+        apk del sing-box sing-box-openrc
+    fi
+
+    rm -f /etc/init.d/sing-box /etc/init.d/xray /etc/init.d/argo
 fi
 }
 xrestart(){
