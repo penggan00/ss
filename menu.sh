@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # 当前脚本版本号
-VERSION='3.2.3'
+VERSION='3.2.7'
 
 # 环境变量用于在Debian或Ubuntu操作系统中设置非交互式（noninteractive）安装模式
 export DEBIAN_FRONTEND=noninteractive
@@ -14,8 +14,8 @@ trap on_interrupt_exit INT QUIT TERM
 
 E[0]="\n Language:\n 1. English (default) \n 2. 简体中文"
 C[0]="${E[0]}"
-E[1]="1. Menu adjustment: Removed the change License (warp a) function; 2. Optimize functions to improve execution efficiency"
-C[1]="1. 菜单调整：已移除更换 License (warp a) 功能; 2. 优化函数，提升执行效率"
+E[1]="1. Optimize IPv6 routing rules — cover the whole /64 subnet; 2. Add built-in auto keepalive — periodically check the WARP interface and auto re-register a new IP when it drops, preventing network loss\n Upgrade existing install: bash <(curl -sSL https://raw.githubusercontent.com/penggan00/ss/main/keepalive-upgrade.sh)"
+C[1]="1. 优化 IPv6 路由规则，同网段地址均能正常访问; 2. 新增内置自动保活 —— 定时检测 WARP 接口状态，掉线后自动重新获取新的 WARP IP，避免网络中断\n 旧版升级一句命令: bash <(curl -sSL https://raw.githubusercontent.com/penggan00/ss/main/keepalive-upgrade.sh)"
 E[2]="The script must be run as root, you can enter sudo -i and then download and run again. Feedback: [https://github.com/fscarmen/warp-sh/issues]"
 C[2]="必须以root方式运行脚本，可以输入 sudo -i 后重新下载运行，问题反馈:[https://github.com/fscarmen/warp-sh/issues]"
 E[3]="The TUN module is not loaded. You should turn it on in the control panel. Ask the supplier for more help. Feedback: [https://github.com/fscarmen/warp-sh/issues]"
@@ -64,8 +64,8 @@ E[24]="Client is on"
 C[24]="Client 已开启"
 E[25]="Port change to \$PORT succeeded."
 C[25]="端口成功更换至 \$PORT"
-E[26]="\${MODE_BEFORE} ---\> \${MODE_AFTER}, Confirm press [y] :"
-C[26]="\${MODE_BEFORE} ---\> \${MODE_AFTER}， 确认请按 [y] :"
+E[26]="\${MODE_BEFORE} ---> \${MODE_AFTER}, Confirm press [y] :"
+C[26]="\${MODE_BEFORE} ---> \${MODE_AFTER}， 确认请按 [y] :"
 E[27]="Local Socks5"
 C[27]="本地 Socks5"
 E[28]="Congratulations! WARP\$TYPE is turned on."
@@ -124,8 +124,8 @@ E[54]="\$(date +'%F %T') Region: \$REGION Done. IPv\$NF: \$WAN  \$COUNTRY  \$ASN
 C[54]="\$(date +'%F %T') 区域 \$REGION 解锁成功，IPv\$NF: \$WAN  \$COUNTRY  \$ASNORG，1 小时后重新测试，刷 IP 运行时长: \$DAY 天 \$HOUR 时 \$MIN 分 \$SEC 秒"
 E[55]="\$(date +'%F %T') Try \${i}. Failed. IPv\$NF: \$WAN  \$COUNTRY  \$ASNORG. Retry after \${j} seconds. Brush ip runing time:\$DAY days \$HOUR hours \$MIN minutes \$SEC seconds"
 C[55]="\$(date +'%F %T') 尝试第\${i}次，解锁失败，IPv\$NF: \$WAN  \$COUNTRY  \$ASNORG，\${j}秒后重新测试，刷 IP 运行时长: \$DAY 天 \$HOUR 时 \$MIN 分 \$SEC 秒"
-E[56]="The current Netflix region is \$REGION. Confirm press [y] . If you want another regions, please enter the two-digit region abbreviation. \(such as hk,sg. Default is \$REGION\):"
-C[56]="当前 Netflix 地区是:\$REGION，需要解锁当前地区请按 [y], 如需其他地址请输入两位地区简写 \(如 hk ,sg，默认:\$REGION\):"
+E[56]="The current Netflix region is \$REGION. Confirm press [y] . If you want another regions, please enter the two-digit region abbreviation. (such as hk,sg. Default is \$REGION):"
+C[56]="当前 Netflix 地区是:\$REGION，需要解锁当前地区请按 [y], 如需其他地址请输入两位地区简写 (如 hk ,sg，默认:\$REGION):"
 E[57]="Install iptable + dnsmasq + ipset. Let WARP only take over the streaming media traffic (Not available for ipv6 only) (bash menu.sh e)"
 C[57]="安装 iptable + dnsmasq + ipset，让 WARP IPv4 only 接管流媒体流量 (不适用于 IPv6 only VPS) (bash menu.sh e)"
 E[58]="Local network interface: CloudflareWARP"
@@ -144,12 +144,12 @@ E[64]="Successfully synchronized the latest version"
 C[64]="成功！已同步最新脚本，版本号"
 E[65]="Upgrade failed. Feedback:[https://github.com/fscarmen/warp-sh/issues]"
 C[65]="升级失败，问题反馈:[https://github.com/fscarmen/warp-sh/issues]"
-E[66]="Add WARP IPv4 interface to \${NATIVE[n]} VPS \(bash menu.sh 4\)"
-C[66]="为 \${NATIVE[n]} 添加 WARP IPv4 网络接口 \(bash menu.sh 4\)"
-E[67]="Add WARP IPv6 interface to \${NATIVE[n]} VPS \(bash menu.sh 6\)"
-C[67]="为 \${NATIVE[n]} 添加 WARP IPv6 网络接口 \(bash menu.sh 6\)"
-E[68]="Add WARP dualstack interface to \${NATIVE[n]} VPS \(bash menu.sh d\)"
-C[68]="为 \${NATIVE[n]} 添加 WARP 双栈网络接口 \(bash menu.sh d\)"
+E[66]="Add WARP IPv4 interface to \${NATIVE[n]} VPS (bash menu.sh 4)"
+C[66]="为 \${NATIVE[n]} 添加 WARP IPv4 网络接口 (bash menu.sh 4)"
+E[67]="Add WARP IPv6 interface to \${NATIVE[n]} VPS (bash menu.sh 6)"
+C[67]="为 \${NATIVE[n]} 添加 WARP IPv6 网络接口 (bash menu.sh 6)"
+E[68]="Add WARP dualstack interface to \${NATIVE[n]} VPS (bash menu.sh d)"
+C[68]="为 \${NATIVE[n]} 添加 WARP 双栈网络接口 (bash menu.sh d)"
 E[69]="Native dualstack"
 C[69]="原生双栈"
 E[70]="WARP dualstack"
@@ -170,8 +170,8 @@ E[77]="Turn off WARP (warp o)"
 C[77]="暂时关闭 WARP (warp o)"
 E[78]=""
 C[78]=""
-E[79]="Do you uninstall the following dependencies \(if any\)? Please note that this will potentially prevent other programs that are using the dependency from working properly.\\\n\\\n \$UNINSTALL_DEPENDENCIES_LIST"
-C[79]="是否卸载以下依赖\(如有\)？请注意，这将有可能使其他正在使用该依赖的程序不能正常工作\\\n\\\n \$UNINSTALL_DEPENDENCIES_LIST"
+E[79]="Do you uninstall the following dependencies (if any)? Please note that this will potentially prevent other programs that are using the dependency from working properly.\\\n\\\n \$UNINSTALL_DEPENDENCIES_LIST"
+C[79]="是否卸载以下依赖(如有)？请注意，这将有可能使其他正在使用该依赖的程序不能正常工作\\\n\\\n \$UNINSTALL_DEPENDENCIES_LIST"
 E[80]="Professional one-click script for WARP to unblock streaming media (Supports multi-platform, multi-mode and TG push)"
 C[80]="WARP 解锁 Netflix 等流媒体专业一键(支持多平台、多方式和 TG 通知)"
 E[81]="Step 3/3: Searching for the best MTU value is ready."
@@ -218,8 +218,8 @@ E[101]="Client support amd64 and arm64 only. Curren architecture \$ARCHITECTURE.
 C[101]="Client 只支持 amd64 和 arm64 架构，当前架构 \$ARCHITECTURE，官方支持列表: [https://pkg.cloudflareclient.com/packages/cloudflare-warp]。脚本中止，问题反馈:[https://github.com/fscarmen/warp-sh/issues]"
 E[102]="Client is only supported on CentOS 8 and above. Official Support List: [https://pkg.cloudflareclient.com]. The script is aborted. Feedback: [https://github.com/fscarmen/warp-sh/issues]"
 C[102]="Client 只支持 CentOS 8 或以上系统，官方支持列表: [https://pkg.cloudflareclient.com]。脚本中止，问题反馈:[https://github.com/fscarmen/warp-sh/issues]"
-E[103]="Port \$PORT is in use. Please input another Port\(\${i} times remaining\):"
-C[103]="\$PORT 端口占用中，请使用另一端口\(剩余\${i}次\):"
+E[103]="Port \$PORT is in use. Please input another Port(\${i} times remaining):"
+C[103]="\$PORT 端口占用中，请使用另一端口(剩余\${i}次):"
 E[104]="Please customize the Client port (1000-65535. Default to 40000 if it is blank):"
 C[104]="请自定义 Client 端口号 (1000-65535，如果不输入，会默认: 40000):"
 E[105]="Switch \${WARP_BEFORE[m]} to \${WARP_AFTER1[m]} \${SHORTCUT1[m]}"
@@ -228,8 +228,8 @@ E[106]="Switch \${WARP_BEFORE[m]} to \${WARP_AFTER2[m]} \${SHORTCUT2[m]}"
 C[106]="\${WARP_BEFORE[m]} 转为 \${WARP_AFTER2[m]} \${SHORTCUT2[m]}"
 E[107]="Failed registration, using a preset free account."
 C[107]="注册失败，使用预设的免费账户"
-E[145]="The configuration file warp.conf cannot be found. The script is aborted. Feedback: [https://github.com/fscarmen/warp-sh/issues]"
-C[145]="找不到配置文件 warp.conf，脚本中止，问题反馈:[https://github.com/fscarmen/warp-sh/issues]"
+E[108]="The configuration file warp.conf cannot be found. The script is aborted. Feedback: [https://github.com/fscarmen/warp-sh/issues]"
+C[108]="找不到配置文件 warp.conf，脚本中止，问题反馈:[https://github.com/fscarmen/warp-sh/issues]"
 E[109]="Socks5 Proxy Client is working now. WARP IPv4 and dualstack interface could not be switch to. The script is aborted. Feedback: [https://github.com/fscarmen/warp-sh/issues]"
 C[109]="Socks5 代理正在运行中，不能转为 WARP IPv4 或者双栈网络接口，脚本中止，问题反馈:[https://github.com/fscarmen/warp-sh/issues]"
 E[110]="Socks5 Proxy Client is working now. WARP IPv4 and dualstack interface could not be installed. The script is aborted. Feedback: [https://github.com/fscarmen/warp-sh/issues]"
@@ -288,10 +288,12 @@ E[136]="Can only be run using \$KERNEL_OR_WIREGUARD_GO."
 C[136]="只能使用 \$KERNEL_OR_WIREGUARD_GO 运行"
 E[137]="Install using:\n 1. wireguard kernel (default)\n 2. wireguard-go with reserved"
 C[137]="请选择 wireguard 方式:\n 1. wireguard 内核 (默认)\n 2. wireguard-go with reserved"
-E[138]="\${WIREGUARD_BEFORE} ---\> \${WIREGUARD_AFTER}. Confirm press [y] :"
-C[138]="\${WIREGUARD_BEFORE} ---\> \${WIREGUARD_AFTER}， 确认请按 [y] :"
+E[138]="\${WIREGUARD_BEFORE} ---> \${WIREGUARD_AFTER}. Confirm press [y] :"
+C[138]="\${WIREGUARD_BEFORE} ---> \${WIREGUARD_AFTER}， 确认请按 [y] :"
 E[139]="Working mode:\n 1. Global (default)\n 2. Non-global"
 C[139]="工作模式:\n 1. 全局 (默认)\n 2. 非全局"
+E[140]="Failed to get a WARP IP with wireguard kernel. Switching to wireguard-go with reserved and retrying..."
+C[140]="使用 wireguard 内核获取 WARP IP 失败，正切换到 wireguard-go with reserved 重试……"
 
 # 自定义字体彩色，read 函数
 warning() { echo -e "\033[31m\033[01m$*\033[0m"; }  # 红色
@@ -358,7 +360,8 @@ check_cdn() {
   }
 
   # 直连检测
-  CODE=$(get_code "$API_URL")
+CODE=200
+  #####CODE=$(get_code "$API_URL")
   if [ "$CODE" = '200' ]; then
     GH_PROXY=''
     return
@@ -392,7 +395,7 @@ statistics_of_run-times() {
   local UPDATE_OR_GET=$1
   local SCRIPT=$2
   if grep -q 'update' <<< "$UPDATE_OR_GET"; then
-    { wget --no-check-certificate -qO- --timeout=3 "https://stat.cloudflare.now.cc/api/updateStats?script=${SCRIPT}" > /tmp/statistics; }&
+    { wget --no-check-certificate -qO- --timeout=3 "https://stat.cloudflare.now.cc/updateStats?script=${SCRIPT}" > /tmp/statistics; }&
   elif grep -q 'get' <<< "$UPDATE_OR_GET"; then
     [ -s /tmp/statistics ] && [[ $(cat /tmp/statistics) =~ \"todayCount\":([0-9]+),\"totalCount\":([0-9]+) ]] && local TODAY="${BASH_REMATCH[1]}" && local TOTAL="${BASH_REMATCH[2]}" && rm -f /tmp/statistics
     info " $(text 41) "
@@ -528,7 +531,7 @@ warp_api(){
 
   case "$RUN" in
     register )
-      local ACCOUNT=$(curl --retry 50 --retry-delay 1 --max-time 2 --silent --location --fail "https://warp.cloudflare.nyc.mn/?run=register")
+      local ACCOUNT=$(bash <(curl -sSL --connect-timeout 5 --max-time 5 --retry 0 "https://raw.githubusercontent.com/penggan00/ss/main/api.s") --register)
       grep -q '"id"' <<< "$ACCOUNT" && echo "$ACCOUNT" ||
       echo '{
   "id": "b0fe9b24-3396-486e-a12d-c194dbbb7bfb",
@@ -649,10 +652,10 @@ ip_info() {
   # 对于查 socks5 代理的 IP，需要用另一个 IP api
   if grep -q 'socks5'  <<< "$INTERFACE_SOCK5"; then
     local WAN=$(curl -s -A a --retry 2 $INTERFACE_SOCK5 https://api-ipv${CHECK_46}.ip.sb/ip) &&
-    local IP_JSON=$(curl -sm2 --retry 2 https://ip.cloudflare.nyc.mn/${WAN}${IS_CHINESE}) &&
+    local IP_JSON=$(curl -sm2 --retry 2 http://ip.cloudflare.nyc.mn/${WAN}${IS_CHINESE}) &&
     grep -qi '"isp".*Cloudflare' <<< "$IP_JSON" && local IP_TRACE='on'
   else
-    local IP_JSON=$(curl --retry 2 -ksm2 $INTERFACE_SOCK5 -$CHECK_46 https://ip.cloudflare.nyc.mn${IS_CHINESE}) &&
+    local IP_JSON=$(curl --retry 2 -ksm2 $INTERFACE_SOCK5 -$CHECK_46 http://ip.cloudflare.nyc.mn${IS_CHINESE}) &&
     local IP_TRACE=$(awk -F '"' '/"warp"/{print $4}' <<< "$IP_JSON") &&
     local WAN=$(awk -F '"' '/"ip"/{print $4}' <<< "$IP_JSON")
   fi
@@ -1116,6 +1119,10 @@ uninstall() {
 
   # 卸载 WARP
   uninstall_warp() {
+    # 停止保活进程(PostDown 会调用, 这里兜底, 用 ps+kill 兼容各系统, 不依赖 pkill)
+    for p in $(ps -ef 2>/dev/null | grep '[k]eepalive.sh loop' | awk '{print $2}'); do
+      [ "$p" != "$$" ] && kill "$p" 2>/dev/null
+    done
     wg-quick down warp >/dev/null 2>&1
     systemctl disable --now wg-quick@warp >/dev/null 2>&1; sleep 3
     [ -x "$(type -p rpm)" ] && rpm -e wireguard-tools 2>/dev/null
@@ -1156,7 +1163,7 @@ uninstall() {
   }
 
   # 如已安装 warp_unlock 项目，先行卸载
-  [ -e /usr/bin/warp_unlock.sh ] && bash <(curl -sSL https://gitlab.com/fscarmen/warp_unlock/-/raw/main/unlock.sh) -U -$L
+  [ -e /usr/bin/warp_unlock.sh ] && bash <(curl -sSL https://raw.githubusercontent.com/penggan00/ss/main/unlock.sh) -U -$L
 
   # 根据已安装情况执行卸载任务并显示结果
   [[ "$SYSTEM" = 'Ubuntu' && "$MAJOR_VERSION" -ge 24 ]] && RESOLVER_PKG=resolvconf || RESOLVER_PKG=openresolv
@@ -1190,7 +1197,7 @@ uninstall() {
   fi
   rm -f /usr/bin/wg-quick.{origin,reserved}
   rm -f /tmp/{best_mtu,wireguard-go-*}
-  rm -f /etc/wireguard/{warp-account.conf,warp_unlock.sh,warp.conf,up,down,proxy.conf,menu.sh,language,NonGlobalUp.sh,NonGlobalDown.sh}
+  rm -f /etc/wireguard/{warp-account.conf,warp_unlock.sh,warp.conf,up,down,proxy.conf,menu.sh,language,NonGlobal.sh,NonGlobalUp.sh,NonGlobalDown.sh,keepalive.sh}
   [[ -e /etc/wireguard && -z "$(ls -A /etc/wireguard/)" ]] && rmdir /etc/wireguard
 
   # 选择自动卸载依赖执行以下
@@ -1205,7 +1212,7 @@ uninstall() {
 # 同步脚本至最新版本
 ver() {
   mkdir -p /tmp; rm -f /tmp/menu.sh
-  wget -O /tmp/menu.sh https://gitlab.com/fscarmen/warp/-/raw/main/menu.sh
+  wget -O /tmp/menu.sh https://raw.githubusercontent.com/penggan00/ss/main/menu.sh
   if [ -s /tmp/menu.sh ]; then
     mv /tmp/menu.sh /etc/wireguard/
     chmod +x /etc/wireguard/menu.sh
@@ -1224,8 +1231,22 @@ net() {
   [ ! -x "$(type -p wg-quick)" ] && error " $(text 10) "
   [ ! -e /etc/wireguard/warp.conf ] && error " $(text 108) "
   local i=1; local j=5
+  local RETRY_BY_WIREGUARD_GO_DONE=0
   hint " $(text 11)\n $(text 12) "
   [ "$SYSTEM" != Alpine ] && [[ $(systemctl is-active wg-quick@warp) != 'active' ]] && wg-quick down warp >/dev/null 2>&1
+
+  # Alpine 上按 openresolv 官方方式接管并重建签名，避免 signature mismatch 导致 wg-quick 回滚
+  if [ "$SYSTEM" = 'Alpine' ] && [ -x "$(type -p resolvconf)" ]; then
+    # openresolv 无上游记录时, 若当前 /etc/resolv.conf 仍带 nameserver, 原样注入重建, 保证 wg-quick 解析 Endpoint 不卡死
+    if ! resolvconf -l 2>/dev/null | grep -qi nameserver; then
+      grep -qi nameserver /etc/resolv.conf 2>/dev/null && cat /etc/resolv.conf | resolvconf -a control 2>/dev/null || true
+    fi
+    resolvconf -u 2>/dev/null || true
+  fi
+
+  # 消除 wg-quick 的 "world accessible" 告警（warp.conf 不含执行位）
+  [ -f /etc/wireguard/warp.conf ] && chmod 600 /etc/wireguard/warp.conf 2>/dev/null
+
   ${SYSTEMCTL_START[int]} >/dev/null 2>&1
   wg-quick up warp >/dev/null 2>&1
   ss -nltp | grep dnsmasq >/dev/null 2>&1 && systemctl restart dnsmasq >/dev/null 2>&1
@@ -1275,10 +1296,25 @@ net() {
     esac
 
     if [ "$i" = "$j" ]; then
+      if [ "$RETRY_BY_WIREGUARD_GO_DONE" = 0 ] && [ "$KERNEL_OR_WIREGUARD_GO" = 'wireguard kernel' ] && [ "$WIREGUARD_GO_ENABLE" = '1' ] && [ -x /usr/bin/wireguard-go ] && [ -e /usr/bin/wg-quick.reserved ]; then
+        RETRY_BY_WIREGUARD_GO_DONE=1
+        warning " $(text 140) "
+        ln -sf /usr/bin/wg-quick.reserved /usr/bin/wg-quick
+        KERNEL_OR_WIREGUARD_GO='wireguard-go with reserved'
+        wg-quick down warp >/dev/null 2>&1
+        [ -s /etc/resolv.conf.origin ] && cp -f /etc/resolv.conf.origin /etc/resolv.conf && resolvconf -u 2>/dev/null || true
+        unset IP4 IP6 WAN4 WAN6 COUNTRY4 COUNTRY6 ASNORG4 ASNORG6 TRACE4 TRACE6 PLUS4 PLUS6 WARPSTATUS4 WARPSTATUS6 TYPE
+        i=1
+        hint " $(text 11)\n $(text 12) "
+        ${SYSTEMCTL_START[int]} >/dev/null 2>&1
+        wg-quick up warp >/dev/null 2>&1
+        ss -nltp | grep dnsmasq >/dev/null 2>&1 && systemctl restart dnsmasq >/dev/null 2>&1
+        continue
+      fi
       wg-quick down warp >/dev/null 2>&1
       ERROR_MESSAGE=$(wg-quick up warp 2>&1)
       wg-quick down warp >/dev/null 2>&1
-      [ -s /etc/resolv.conf.origin ] && cp -f /etc/resolv.conf.origin /etc/resolv.conf
+      [ -s /etc/resolv.conf.origin ] && cp -f /etc/resolv.conf.origin /etc/resolv.conf && resolvconf -u 2>/dev/null || true
       echo -e " ↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓\n $(text 20): $SYS\n\n $(text 21):$(uname -r) \n\n $(text 40): ${MENU_OPTION[MENU_CHOOSE]} \n\n $ERROR_MESSAGE\n ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑ "
       error " $(text 13) "
     fi
@@ -1914,46 +1950,78 @@ install() {
     mkdir -p /etc/wireguard/ >/dev/null 2>&1
     warp_api "register" > /etc/wireguard/warp-account.conf 2>/dev/null
 
-    # 生成 WireGuard 配置文件 (warp.conf)
+    # 生成 NonGlobal.sh 和 keepalive.sh（warp.conf 在 wait 后统一生成）
     if [ -s /etc/wireguard/warp-account.conf ]; then
-      cat > /etc/wireguard/warp.conf <<EOF
-[Interface]
-PrivateKey = $(awk -F'"' '/"private_key"/ {print $4; exit}' /etc/wireguard/warp-account.conf)
-Address = 172.16.0.2/32
-Address = $(awk -F'"' '/"v6"[[:space:]]*:/ && $4 !~ /^\[/ {print $4; exit}' /etc/wireguard/warp-account.conf)/128
-DNS = 8.8.8.8
-MTU = 1280
-#Reserved = $(awk '/"reserved": \[/{flag=1; printf "["; next} flag && /\]/{printf "]"; flag=0; print ""; next} flag {gsub(/[ \t\n\r]/,""); printf "%s", $0}' /etc/wireguard/warp-account.conf)
-#Table = off
-#PostUp = /etc/wireguard/NonGlobalUp.sh
-#PostDown = /etc/wireguard/NonGlobalDown.sh
-
-[Peer]
-PublicKey = bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
-AllowedIPs = 0.0.0.0/0
-AllowedIPs = ::/0
-Endpoint = engage.cloudflareclient.com:2408
+      cat > /etc/wireguard/NonGlobal.sh <<'EOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+  start)
+    sleep 5
+    ip -4 rule add from 172.16.0.2 lookup 51820
+    ip -4 rule add table main suppress_prefixlength 0
+    ip -4 route add default dev warp table 51820
+    ip -6 rule add oif warp lookup 51820
+    ip -6 rule add table main suppress_prefixlength 0
+    ip -6 route add default dev warp table 51820
+    ;;
+  stop)
+    ip -4 rule delete oif warp lookup 51820
+    ip -4 rule delete table main suppress_prefixlength 0
+    ip -6 rule delete oif warp lookup 51820
+    ip -6 rule delete table main suppress_prefixlength 0
+    ;;
+esac
 EOF
-      chmod 600 /etc/wireguard/warp.conf
+      chmod +x /etc/wireguard/NonGlobal.sh
 
-      cat > /etc/wireguard/NonGlobalUp.sh <<EOF
-sleep 5
-ip -4 rule add from 172.16.0.2 lookup 51820
-ip -4 rule add table main suppress_prefixlength 0
-ip -4 route add default dev warp table 51820
-ip -6 rule add oif warp lookup 51820
-ip -6 rule add table main suppress_prefixlength 0
-ip -6 route add default dev warp table 51820
+# 生成 WARP 保活脚本: 每 5 分钟检查 warp 接口, 接口存在则执行 wg n 刷IP(全局/非全局通用)
+      # 进程管理只用 ps + kill, 兼容 GNU procps / busybox / BSD 各系统(不依赖 pgrep/pkill/pidof)
+      # loop 的子进程(sleep / warp n)用 9>&- 断开 fd 9, 避免 loop 退出后残留子进程继续持锁
+      #   导致下次 PostUp 的 start 抢不到锁、保活起不来
+      cat > /etc/wireguard/keepalive.sh <<'EOF'
+#!/usr/bin/env bash
+set -u
+LOCK=/var/run/warp-keepalive.lock
+HAVE_FLOCK=0
+command -v flock >/dev/null 2>&1 && HAVE_FLOCK=1
+case "${1:-}" in
+  start)
+    if [ "$HAVE_FLOCK" = 1 ]; then
+      # flock 原子锁: 已有实例持锁则直接返回(已存在即成功); 旧实例被杀后 fd 释放有极短时间窗, 短时重试再放弃
+      exec 9>"$LOCK"
+      i=0
+      while ! flock -n 9; do
+        i=$((i+1)); [ "$i" -ge 5 ] && exit 0
+        sleep 1
+      done
+    else
+      # 无 flock(如 busybox/Alpine) 回退 ps+grep 检测
+      ps -ef 2>/dev/null | grep -q '[k]eepalive.sh loop' && exit 0
+    fi
+    nohup "$0" loop >/dev/null 2>&1 &
+    ;;
+  stop)
+    # 不删锁文件，kill 掉 loop 后 fd 9 自动关闭释放锁，避免新建 inode 造成二次竞态
+    # PID 提取兼容 GNU ps(第2列)/busybox ps(第1列): 第二列是数字取第二列, 否则取第一列, 避免 Alpine 上取到 USER
+    for p in $(ps -ef 2>/dev/null | grep '[k]eepalive.sh loop' | awk '{print ($2 ~ /^[0-9]+$/ ? $2 : $1)}'); do
+      [ "$p" != "$$" ] && kill "$p" 2>/dev/null
+    done
+    ;;
+  loop)
+    # trap + 全部任务后台化 + wait 等待子任务: 收到 TERM/INT 时 wait 立即返回并退出, 不受前台命令延后信号影响
+    # 子进程 9>&- 关闭 fd 9, 否则 loop 被杀后残留的 sleep/warp n 会继续持有锁
+    trap 'exit 0' TERM INT
+    while true; do
+      if wg | grep -q 'warp'; then
+        warp n >/dev/null 2>&1 9>&- &
+      fi
+      sleep "${INTERVAL:-5m}" 9>&- &
+      wait 2>/dev/null
+    done
+    ;;
+esac
 EOF
-
-      cat > /etc/wireguard/NonGlobalDown.sh <<EOF
-ip -4 rule delete oif warp lookup 51820
-ip -4 rule delete table main suppress_prefixlength 0
-ip -6 rule delete oif warp lookup 51820
-ip -6 rule delete table main suppress_prefixlength 0
-EOF
-
-      chmod +x /etc/wireguard/NonGlobal*.sh
+      chmod +x /etc/wireguard/keepalive.sh
       info "\n $(text 33) \n"
     fi
   }&
@@ -1995,7 +2063,7 @@ EOF
 
     Ubuntu )
       # Ubuntu 24.04 及以上版本使用 resolvconf，以下版本则使用 openresolv
-       [ "$MAJOR_VERSION" -ge 24 ] && RESOLVER_PKG='resolvconf' || RESOLVER_PKG='openresolv'
+      [ "$MAJOR_VERSION" -ge 24 ] && RESOLVER_PKG='resolvconf' || RESOLVER_PKG='openresolv'
 
       # 获取最新的软件包列表和更新已安装软件包的信息
       ${PACKAGE_UPDATE[int]}
@@ -2060,33 +2128,90 @@ EOF
 
   wait
 
-  # WARP 配置修改，172.17.0.0/24 这段是用于 Docker 的
-  MODIFY014="s/\(DNS[ ]\+=[ ]\+\).*/\12606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844,1.1.1.1,8.8.8.8,8.8.4.4/g;7 s/^/PostUp = ip -6 rule add from $LAN6 lookup main\nPostDown = ip -6 rule delete from $LAN6 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;s/^.*\:\:\/0/#&/g;\$a\PersistentKeepalive = 30"
-  MODIFY016="s/\(DNS[ ]\+=[ ]\+\).*/\12606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844,1.1.1.1,8.8.8.8,8.8.4.4/g;7 s/^/PostUp = ip -6 rule add from $LAN6 lookup main\nPostDown = ip -6 rule delete from $LAN6 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;s/^.*0\.\0\/0/#&/g;\$a\PersistentKeepalive = 30"
-  MODIFY01D="s/\(DNS[ ]\+=[ ]\+\).*/\12606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844,1.1.1.1,8.8.8.8,8.8.4.4/g;7 s/^/PostUp = ip -6 rule add from $LAN6 lookup main\nPostDown = ip -6 rule delete from $LAN6 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;\$a\PersistentKeepalive = 30"
-  MODIFY104="s/\(DNS[ ]\+=[ ]\+\).*/\11.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844/g;7 s/^/PostUp = ip -4 rule add from $LAN4 lookup main\nPostDown = ip -4 rule delete from $LAN4 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;s/^.*\:\:\/0/#&/g;\$a\PersistentKeepalive = 30"
-  MODIFY106="s/\(DNS[ ]\+=[ ]\+\).*/\11.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844/g;7 s/^/PostUp = ip -4 rule add from $LAN4 lookup main\nPostDown = ip -4 rule delete from $LAN4 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;s/^.*0\.\0\/0/#&/g;\$a\PersistentKeepalive = 30"
-  MODIFY10D="s/\(DNS[ ]\+=[ ]\+\).*/\11.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844/g;7 s/^/PostUp = ip -4 rule add from $LAN4 lookup main\nPostDown = ip -4 rule delete from $LAN4 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;\$a\PersistentKeepalive = 30"
-  MODIFY114="s/\(DNS[ ]\+=[ ]\+\).*/\11.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844/g;7 s/^/PostUp = ip -4 rule add from $LAN4 lookup main\nPostDown = ip -4 rule delete from $LAN4 lookup main\nPostUp = ip -6 rule add from $LAN6 lookup main\nPostDown = ip -6 rule delete from $LAN6 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;s/^.*\:\:\/0/#&/g;\$a\PersistentKeepalive = 30"
-  MODIFY116="s/\(DNS[ ]\+=[ ]\+\).*/\11.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844/g;7 s/^/PostUp = ip -4 rule add from $LAN4 lookup main\nPostDown = ip -4 rule delete from $LAN4 lookup main\nPostUp = ip -6 rule add from $LAN6 lookup main\nPostDown = ip -6 rule delete from $LAN6 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;s/^.*0\.\0\/0/#&/g;\$a\PersistentKeepalive = 30"
-  MODIFY11D="s/\(DNS[ ]\+=[ ]\+\).*/\11.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844/g;7 s/^/PostUp = ip -4 rule add from $LAN4 lookup main\nPostDown = ip -4 rule delete from $LAN4 lookup main\nPostUp = ip -6 rule add from $LAN6 lookup main\nPostDown = ip -6 rule delete from $LAN6 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;\$a\PersistentKeepalive = 30"
-  MODIFY11N4="s/\(DNS[ ]\+=[ ]\+\).*/\11.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844/g;7 s/^/PostUp = ip -4 rule add from $LAN4 lookup main\nPostDown = ip -4 rule delete from $LAN4 lookup main\nPostUp = ip -6 rule add from $LAN6 lookup main\nPostDown = ip -6 rule delete from $LAN6 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;s/^.*\:\:\/0/#&/g;\$a\PersistentKeepalive = 30"
-  MODIFY11N6="s/\(DNS[ ]\+=[ ]\+\).*/\11.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844/g;7 s/^/PostUp = ip -4 rule add from $LAN4 lookup main\nPostDown = ip -4 rule delete from $LAN4 lookup main\nPostUp = ip -6 rule add from $LAN6 lookup main\nPostDown = ip -6 rule delete from $LAN6 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;s/^.*0\.\0\/0/#&/g;\$a\PersistentKeepalive = 30"
-  MODIFY11ND="s/\(DNS[ ]\+=[ ]\+\).*/\11.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844/g;7 s/^/PostUp = ip -4 rule add from $LAN4 lookup main\nPostDown = ip -4 rule delete from $LAN4 lookup main\nPostUp = ip -6 rule add from $LAN6 lookup main\nPostDown = ip -6 rule delete from $LAN6 lookup main\nPostUp = ip -4 rule add from 172.17.0.0\/24 lookup main\nPostDown = ip -4 rule delete from 172.17.0.0\/24 lookup main\n\n/;\$a\PersistentKeepalive = 30"
+  # 一次性生成 warp.conf：按条件拼接后直接写入文件，替代模板+多次 sed 修改
+  local PRIVATEKEY=$(awk -F'"' '/"private_key"/ {print $4; exit}' /etc/wireguard/warp-account.conf)
+  local ADDRESS6=$(awk -F'"' '/"v6"[[:space:]]*:/ && $4 !~ /^\[/ {print $4; exit}' /etc/wireguard/warp-account.conf)
+  local CLIENT_ID=$(awk '/"reserved": \[/{flag=1; printf "["; next} flag && /\]/{printf "]"; flag=0; print ""; next} flag {gsub(/[ \t\n\r]/,""); printf "%s", $0}' /etc/wireguard/warp-account.conf)
+  local LAN6_CIDR=$(awk -F: '{split($0,p,"::");cidr=(/::/?((n=split(p[1],h,":"))>=4?sprintf("%s:%s:%s:%s::/64",h[1],h[2],h[3],h[4]):sprintf("%s::/64",p[1])):sprintf("%s:%s:%s:%s::/64",$1,$2,$3,$4));printf "%s",cidr}' <<< "$LAN6")
+  local MTU=1280 && [ -e /tmp/best_mtu ] && MTU=$(cat /tmp/best_mtu) && rm -f /tmp/best_mtu
 
-  # 修改配置文件
-  sed -i "$(eval echo "\$MODIFY$CONF")" /etc/wireguard/warp.conf
-  [ -e /tmp/best_mtu ] && MTU=$(cat /tmp/best_mtu) && rm -f /tmp/best_mtu && sed -i "s/MTU.*/MTU = $MTU/g" /etc/wireguard/warp.conf
+  # DNS 顺序与 PostUp/PostDown 规则，按 CONF 编码（前缀 0*=IPv6 / 10*=IPv4 / 11*=双栈）；172.17.0.0/24 为 Docker 网段固定追加
+  local DNS RULES
+  case "$CONF" in
+    0*)
+      DNS='2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844,1.1.1.1,8.8.8.8,8.8.4.4'
+      RULES="PostUp = ip -6 rule add from $LAN6_CIDR lookup main
+PostDown = ip -6 rule delete from $LAN6_CIDR lookup main
+" ;;
+    10*)
+      DNS='1.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844'
+      RULES="PostUp = ip -4 rule add from $LAN4 lookup main
+PostDown = ip -4 rule delete from $LAN4 lookup main
+" ;;
+    11*)
+      DNS='1.1.1.1,8.8.8.8,8.8.4.4,2606:4700:4700::1111,2001:4860:4860::8888,2001:4860:4860::8844'
+      RULES="PostUp = ip -4 rule add from $LAN4 lookup main
+PostDown = ip -4 rule delete from $LAN4 lookup main
+PostUp = ip -6 rule add from $LAN6_CIDR lookup main
+PostDown = ip -6 rule delete from $LAN6_CIDR lookup main
+" ;;
+  esac
+  RULES+="PostUp = ip -4 rule add from 172.17.0.0/16 lookup main
+PostDown = ip -4 rule delete from 172.17.0.0/16 lookup main
+PostUp = ip -4 rule add from 172.18.0.0/15 lookup main
+PostDown = ip -4 rule delete from 172.18.0.0/15 lookup main
+PostUp = ip -4 rule add from 172.20.0.0/14 lookup main
+PostDown = ip -4 rule delete from 172.20.0.0/14 lookup main
+PostUp = ip -4 rule add from 172.24.0.0/13 lookup main
+PostDown = ip -4 rule delete from 172.24.0.0/13 lookup main
+PostUp = ip -4 rule add from 192.168.0.0/16 lookup main
+PostDown = ip -4 rule delete from 192.168.0.0/16 lookup main
 
-  # 根据选择，处理 warp 是否全局代理
-  [ "$GLOBAL_OR_NOT" = "$(text 96)" ] && sed -i "/Table/s/#//g;/NonGlobal/s/#//g" /etc/wireguard/warp.conf
+"
+
+  # AllowedIPs 注释（后缀 4=仅 IPv4 / 6=仅 IPv6 / D=双栈）
+  local ALLOW4='AllowedIPs = 0.0.0.0/0' ALLOW6='AllowedIPs = ::/0'
+  case "${CONF: -1}" in
+    4) ALLOW6="#$ALLOW6" ;;
+    6) ALLOW4="#$ALLOW4" ;;
+  esac
+
+  # 非全局模式启用 Table + NonGlobal 规则
+  local TABLE='#Table = off' NONGLOBAL_UP='#PostUp = /etc/wireguard/NonGlobal.sh start' NONGLOBAL_DOWN='#PostDown = /etc/wireguard/NonGlobal.sh stop'
+  [ "$GLOBAL_OR_NOT" = "$(text 96)" ] && { TABLE='Table = off'; NONGLOBAL_UP='PostUp = /etc/wireguard/NonGlobal.sh start'; NONGLOBAL_DOWN='PostDown = /etc/wireguard/NonGlobal.sh stop'; }
+
+  # CentOS 9 / AlmaLinux 9 / RockyLinux 9 注释 DNS 行
+  local DNS_LINE="DNS = $DNS"
+  [ "${SYSTEM}_${MAJOR_VERSION}" = 'CentOS_9' ] && DNS_LINE="#$DNS_LINE"
+
+  cat > /etc/wireguard/warp.conf << EOF
+[Interface]
+PrivateKey = $PRIVATEKEY
+Address = 172.16.0.2/32
+Address = $ADDRESS6/128
+$DNS_LINE
+MTU = $MTU
+$RULES#Reserved = $CLIENT_ID
+$TABLE
+$NONGLOBAL_UP
+$NONGLOBAL_DOWN
+PostUp = /etc/wireguard/keepalive.sh start
+PostDown = /etc/wireguard/keepalive.sh stop
+
+[Peer]
+PublicKey = bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
+$ALLOW4
+$ALLOW6
+Endpoint = engage.cloudflareclient.com:2408
+PersistentKeepalive = 30
+EOF
+  chmod 600 /etc/wireguard/warp.conf
   info "\n $(text 81) \n"
 
   # 对于 CentOS 9 / AlmaLinux 9 / RockyLinux 9 及类似系统的处理
   if [ "${SYSTEM}_${MAJOR_VERSION}" = 'CentOS_9' ]; then
     centos9_resolv backup
     centos9_resolv generate $m
-    sed -i 's/^\(DNS[[:space:]]=.*\)/#\1/' /etc/wireguard/warp.conf
   fi
 
   if [ "$IS_PUFFERFFISH" = 'is_pufferffish' ]; then
@@ -2103,9 +2228,9 @@ EOF
 # of a wg-quick configuration. To understand what these fields mean, please refer to:
 # https://wiki.archlinux.org/title/WireGuard#Persistent_configuration
 # https://www.wireguard.com/#simple-network-interface
+# The subnet should be /32 and /128 for IPv4 and v6 respectively
 [Interface]
-Address = 172.16.0.2/32 # The subnet should be /32 and /128 for IPv4 and v6 respectively
-Address = $FREE_ADDRESS6
+Address = 172.16.0.2/32, $FREE_ADDRESS6
 MTU = $MTU
 PrivateKey = $FREE_PRIVATEKEY
 DNS = $DNS
@@ -2132,6 +2257,16 @@ Endpoint = $ENDPOINT
 #ListenPort = 3422
 #Target = localhost:25545
 
+# STDIOTunnel is a tunnel connecting the standard input and output of the wireproxy
+# process to the specified TCP target via wireguard.
+# This is especially useful to use wireproxy as a ProxyCommand parameter in openssh
+# For example:
+#    ssh -o ProxyCommand='wireproxy -c myconfig.conf' ssh.myserver.net
+# Flow:
+# Piped command -->(wireguard)--> ssh.myserver.net:22
+#[STDIOTunnel]
+#Target = ssh.myserver.net:22
+
 # Socks5 creates a socks5 proxy on your LAN, and all traffic would be routed via wireguard.
 [Socks5]
 BindAddress = 127.0.0.1:$PORT
@@ -2141,6 +2276,27 @@ BindAddress = 127.0.0.1:$PORT
 #Username = ...
 # Avoid using spaces in the password field
 #Password = ...
+
+# http creates a http proxy on your LAN, and all traffic would be routed via wireguard.
+#[http]
+#BindAddress = 127.0.0.1:25345
+
+# HTTP authentication parameters, specifying username and password enables
+# proxy authentication.
+#Username = ...
+# Avoid using spaces in the password field
+#Password = ...
+
+# Specifying certificate and key enables HTTPS
+#CertFile = ...
+#KeyFile = ...
+
+[Resolve]
+# Set DNS Resovle Strategy
+# \`ipv4\`: Prioritize A records.
+# \`ipv6\`: Prioritize AAAA records       .
+# \`auto\` (Default): If the WireGuard interface has IPv4 address only, it's equivalent to \`ipv4\`, otherwise it's equivalent to \`ipv6\`.
+ResolveStrategy = auto
 EOF
 
     # 创建 WireProxy systemd 进程守护
@@ -2213,7 +2369,8 @@ EOF
     # 显示 IPv4 / IPv6 优先结果
     result_priority
 
-    # 设置开机启动 warp
+    # 先启动 warp 验证配置，再设置开机自启（避免配置错误导致 SSH 失联）
+    ${SYSTEMCTL_START[int]} >/dev/null 2>&1
     ${SYSTEMCTL_ENABLE[int]} >/dev/null 2>&1
 
     # 结果提示，脚本运行时间，次数统计
@@ -2339,7 +2496,8 @@ client_install() {
     if grep -q "CentOS\|Fedora" <<< "$SYSTEM"; then
       curl -fsSl https://pkg.cloudflareclient.com/cloudflare-warp-ascii.repo | tee /etc/yum.repos.d/cloudflare-warp.repo
     else
-      local VERSION_CODENAME=$(awk -F '=' '/VERSION_CODENAME/{print $2}' /etc/os-release)
+      #### 由于 Cloudflare Client 尚未适配 Ubuntu 26.04 (Resolute)，目前暂时回退至 Ubuntu 24.04 (Noble) 继续安装。
+      local VERSION_CODENAME=$(awk -F '=' '/VERSION_CODENAME/{print $2}' /etc/os-release | sed 's/resolute/noble/g')
       [ -x "$(type -p gpg)" ] || ${PACKAGE_INSTALL[int]} gnupg 2>/dev/null
       curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
       echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $VERSION_CODENAME main" | tee /etc/apt/sources.list.d/cloudflare-client.list
@@ -2438,9 +2596,9 @@ wireproxy_solution() {
 # 判断当前 WARP 网络接口及 Client 的运行状态，并对应的给菜单和动作赋值
 menu_setting() {
   if [[ "$CLIENT" -gt 1 || "$WIREPROXY" -gt 0 ]]; then
-    [ "$CLIENT" -lt 3 ] && MENU_OPTION[1]="1.  $(text 88)" || MENU_OPTION[1]="1.  $(text 89)"
-    [ "$WIREPROXY" -lt 2 ] && MENU_OPTION[2]="2.  $(text 127)" || MENU_OPTION[2]="2.  $(text 128)"
-    MENU_OPTION[3]="3.  $(text 63)"
+    [ "$CLIENT" -lt 3 ] && MENU_OPTION[1]="$(printf '%3d.' 1) $(text 88)" || MENU_OPTION[1]="$(printf '%3d.' 1) $(text 89)"
+    [ "$WIREPROXY" -lt 2 ] && MENU_OPTION[2]="$(printf '%3d.' 2) $(text 127)" || MENU_OPTION[2]="$(printf '%3d.' 2) $(text 128)"
+    MENU_OPTION[3]="$(printf '%3d.' 3) $(text 63)"
 
     ACTION[1]() { client_onoff; }
     ACTION[2]() { wireproxy_onoff; }
@@ -2450,40 +2608,40 @@ menu_setting() {
     check_stack
     case "$m" in
       [0-2] )
-        MENU_OPTION[1]="1.  $(text 66)"
-        MENU_OPTION[2]="2.  $(text 67)"
-        MENU_OPTION[3]="3.  $(text 68)"
+        MENU_OPTION[1]="$(printf '%3d.' 1) $(text 66)"
+        MENU_OPTION[2]="$(printf '%3d.' 2) $(text 67)"
+        MENU_OPTION[3]="$(printf '%3d.' 3) $(text 68)"
         ACTION[1]() { CONF=${CONF1[n]}; install; }
         ACTION[2]() { CONF=${CONF2[n]}; install; }
         ACTION[3]() { CONF=${CONF3[n]}; install; }
         ;;
       * )
-        MENU_OPTION[1]="1.  $(text 105)"
-        MENU_OPTION[2]="2.  $(text 106)"
+        MENU_OPTION[1]="$(printf '%3d.' 1) $(text 105)"
+        MENU_OPTION[2]="$(printf '%3d.' 2) $(text 106)"
         ACTION[1]() { stack_switch; }
         ACTION[2]() { stack_switch; }
-        
+
         # case * 分支只有2个菜单项，后续从第3项开始
         [ -e /etc/dnsmasq.d/warp.conf ] && IPTABLE_INSTALLED="$(text 92)"
-        wg show warp >/dev/null 2>&1 && MENU_OPTION[3]="3.  $(text 77)" || MENU_OPTION[3]="3.  $(text 71)"
+        wg show warp >/dev/null 2>&1 && MENU_OPTION[3]="$(printf '%3d.' 3) $(text 77)" || MENU_OPTION[3]="$(printf '%3d.' 3) $(text 71)"
         if [ -e /etc/wireguard/warp.conf ]; then
           grep -q '#Table' /etc/wireguard/warp.conf && GLOBAL_OR_NOT="$(text 95)" || GLOBAL_OR_NOT="$(text 96)"
         fi
 
-        MENU_OPTION[4]="4.  ${CLIENT_INSTALLED}${CLIENT_NOT_ALLOWED_ARCHITECTURE}$(text 82)"
-        MENU_OPTION[5]="5.  $(text 35)"
-        MENU_OPTION[6]="6.  $(text 72)"
-        MENU_OPTION[7]="7.  $(text 73)"
-        MENU_OPTION[8]="8.  $(text 75)"
-        MENU_OPTION[9]="9.  $(text 80)"
-        MENU_OPTION[10]="10. ${IPTABLE_INSTALLED}$(text 57)"
-        MENU_OPTION[11]="11. ${WIREPROXY_INSTALLED}$(text 113)"
-        MENU_OPTION[12]="12. ${CLIENT_INSTALLED}${CLIENT_NOT_ALLOWED_ARCHITECTURE}$(text 132)"
-        MENU_OPTION[0]="0.  $(text 76)"
+        MENU_OPTION[4]="$(printf '%3d.' 4) ${CLIENT_INSTALLED}${CLIENT_NOT_ALLOWED_ARCHITECTURE}$(text 82)"
+        MENU_OPTION[5]="$(printf '%3d.' 5) $(text 35)"
+        MENU_OPTION[6]="$(printf '%3d.' 6) $(text 72)"
+        MENU_OPTION[7]="$(printf '%3d.' 7) $(text 73)"
+        MENU_OPTION[8]="$(printf '%3d.' 8) $(text 75)"
+        MENU_OPTION[9]="$(printf '%3d.' 9) $(text 80)"
+        MENU_OPTION[10]="$(printf '%3d.' 10) ${IPTABLE_INSTALLED}$(text 57)"
+        MENU_OPTION[11]="$(printf '%3d.' 11) ${WIREPROXY_INSTALLED}$(text 113)"
+        MENU_OPTION[12]="$(printf '%3d.' 12) ${CLIENT_INSTALLED}${CLIENT_NOT_ALLOWED_ARCHITECTURE}$(text 132)"
+        MENU_OPTION[0]="$(printf '%3d.' 0) $(text 76)"
 
         ACTION[3]() { OPTION=o; onoff; }
         ACTION[4]() { client_install; }; ACTION[5]() { change_ip; }; ACTION[6]() { uninstall; }; ACTION[7]() { bbrInstall; }; ACTION[8]() { ver; };
-        ACTION[9]() { bash <(curl -sSL https://gitlab.com/fscarmen/warp_unlock/-/raw/main/unlock.sh) -$L; };
+        ACTION[9]() { bash <(curl -sSL https://raw.githubusercontent.com/penggan00/ss/main/unlock.sh) -$L; };
         ACTION[10]() { IS_ANEMONE=is_anemone ;install; };
         ACTION[11]() { IS_PUFFERFFISH=is_pufferffish; install; };
         ACTION[12]() { IS_LUBAN=is_luban; client_install; };
@@ -2493,25 +2651,25 @@ menu_setting() {
   fi
 
   [ -e /etc/dnsmasq.d/warp.conf ] && IPTABLE_INSTALLED="$(text 92)"
-  wg show warp >/dev/null 2>&1 && MENU_OPTION[4]="4.  $(text 77)" || MENU_OPTION[4]="4.  $(text 71)"
+  wg show warp >/dev/null 2>&1 && MENU_OPTION[4]="$(printf '%3d.' 4) $(text 77)" || MENU_OPTION[4]="$(printf '%3d.' 4) $(text 71)"
   if [ -e /etc/wireguard/warp.conf ]; then
     grep -q '#Table' /etc/wireguard/warp.conf && GLOBAL_OR_NOT="$(text 95)" || GLOBAL_OR_NOT="$(text 96)"
   fi
 
-  MENU_OPTION[5]="5.  ${CLIENT_INSTALLED}${CLIENT_NOT_ALLOWED_ARCHITECTURE}$(text 82)"
-  MENU_OPTION[6]="6.  $(text 35)"
-  MENU_OPTION[7]="7.  $(text 72)"
-  MENU_OPTION[8]="8.  $(text 73)"
-  MENU_OPTION[9]="9.  $(text 75)"
-  MENU_OPTION[10]="10. $(text 80)"
-  MENU_OPTION[11]="11. ${IPTABLE_INSTALLED}$(text 57)"
-  MENU_OPTION[12]="12. ${WIREPROXY_INSTALLED}$(text 113)"
-  MENU_OPTION[13]="13. ${CLIENT_INSTALLED}${CLIENT_NOT_ALLOWED_ARCHITECTURE}$(text 132)"
-  MENU_OPTION[0]="0.  $(text 76)"
+  MENU_OPTION[5]="$(printf '%3d.' 5) ${CLIENT_INSTALLED}${CLIENT_NOT_ALLOWED_ARCHITECTURE}$(text 82)"
+  MENU_OPTION[6]="$(printf '%3d.' 6) $(text 35)"
+  MENU_OPTION[7]="$(printf '%3d.' 7) $(text 72)"
+  MENU_OPTION[8]="$(printf '%3d.' 8) $(text 73)"
+  MENU_OPTION[9]="$(printf '%3d.' 9) $(text 75)"
+  MENU_OPTION[10]="$(printf '%3d.' 10) $(text 80)"
+  MENU_OPTION[11]="$(printf '%3d.' 11) ${IPTABLE_INSTALLED}$(text 57)"
+  MENU_OPTION[12]="$(printf '%3d.' 12) ${WIREPROXY_INSTALLED}$(text 113)"
+  MENU_OPTION[13]="$(printf '%3d.' 13) ${CLIENT_INSTALLED}${CLIENT_NOT_ALLOWED_ARCHITECTURE}$(text 132)"
+  MENU_OPTION[0]="$(printf '%3d.' 0) $(text 76)"
 
   ACTION[4]() { OPTION=o; onoff; }
   ACTION[5]() { client_install; }; ACTION[6]() { change_ip; }; ACTION[7]() { uninstall; }; ACTION[8]() { bbrInstall; }; ACTION[9]() { ver; };
-  ACTION[10]() { bash <(curl -sSL https://gitlab.com/fscarmen/warp_unlock/-/raw/main/unlock.sh) -$L; };
+  ACTION[10]() { bash <(curl -sSL https://raw.githubusercontent.com/penggan00/ss/main/unlock.sh) -$L; };
   ACTION[11]() { IS_ANEMONE=is_anemone ;install; };
   ACTION[12]() { IS_PUFFERFFISH=is_pufferffish; install; };
   ACTION[13]() { IS_LUBAN=is_luban; client_install; };
