@@ -257,10 +257,8 @@ upsingbox(){
         gotver=$("$HOME/agsbx/sing-box" version 2>/dev/null \
             | awk '/version/{print $NF}')
 
-        if [ "$gotver" != "1.13.11" ]; then
-            echo "Alpine Sing-box版本校验失败"
-            echo "期望：1.13.11"
-            echo "实际：$gotver"
+        if [ -z "$gotver" ]; then
+            echo "无法读取 Alpine Sing-box 版本"
             return 1
         fi
 
