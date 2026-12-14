@@ -41,17 +41,7 @@ export warp=${warp:-''}
 export name=${name:-''}
 export oap=${oap:-''}
 v46url="https://icanhazip.com"
-# 固定内核配置：AMD64
-XRAY_PIN_VERSION="26.11.9"
-XRAY_PIN_SHA="e87bce586acdb9136aa5b1f1d9c8db9f1ea1d145b6d86368c7f6f662f9f6a66d"
-XRAY_PIN_URL="https://raw.githubusercontent.com/penggan00/ss/main/xray-amd64"
-
-SINGBOX_PIN_VERSION="1.14.4"
-SINGBOX_PIN_SHA="1264361b5f8868c8768f7555d3e77e20118bf503c41ac08bb290a0d99056aa3a"
-SINGBOX_PIN_URL="https://raw.githubusercontent.com/penggan00/ss/main/sing-box-amd64"
-
-# 使用当前修改后的脚本作为快捷方式脚本
-agsbxurl="https://raw.githubusercontent.com/penggan00/ss/main/argosbx.sh"
+agsbxurl="https://raw.githubusercontent.com/yonggekkk/argosbx/main/argosbx.sh"
 showmode(){
 echo "Argosbx脚本一键SSH命令生器在线网址：https://yonggekkk.github.io/argosbx/"
 echo "主脚本：bash <(curl -Ls https://raw.githubusercontent.com/yonggekkk/argosbx/main/argosbx.sh) 或 bash <(wget -qO- https://raw.githubusercontent.com/yonggekkk/argosbx/main/argosbx.sh)"
@@ -155,138 +145,16 @@ case "$warp" in *x6*) xryx='ForceIPv6' ;; *x*) xryx='ForceIPv4v6' ;; *) xryx='Fo
 fi
 }
 upxray(){
-    if [ "$cpu" != "amd64" ]; then
-        echo "固定内核中没有适用于当前架构的 Xray AMD64 文件"
-        return 1
-    fi
-
-    url="$XRAY_PIN_URL"
-    out="$HOME/agsbx/xray"
-    tmp="$out.tmp.$$"
-
-    rm -f "$tmp"
-
-    if command -v curl >/dev/null 2>&1; then
-        curl -fL --retry 2 --connect-timeout 15 --max-time 300 \
-            -o "$tmp" "$url"
-        rc=$?
-    elif command -v wget >/dev/null 2>&1; then
-        timeout 300 wget --tries=2 -qO "$tmp" "$url"
-        rc=$?
-    else
-        echo "缺少 curl 和 wget，无法下载固定版 Xray"
-        rm -f "$tmp"
-        return 1
-    fi
-
-    if [ "$rc" -ne 0 ] || [ ! -s "$tmp" ]; then
-        echo "Xray固定内核下载失败"
-        rm -f "$tmp"
-        return 1
-    fi
-
-    chmod +x "$tmp" || {
-        echo "无法设置 Xray 可执行权限"
-        rm -f "$tmp"
-        return 1
-    }
-
-    gotsha=$(sha256sum "$tmp" 2>/dev/null | awk '{print $1}')
-    gotver=$("$tmp" version 2>/dev/null | awk '/^Xray/{print $2}')
-
-    if [ "$gotsha" != "$XRAY_PIN_SHA" ]; then
-        echo "Xray SHA-256 校验失败，拒绝安装"
-        echo "期望：$XRAY_PIN_SHA"
-        echo "实际：$gotsha"
-        rm -f "$tmp"
-        return 1
-    fi
-
-    if [ "$gotver" != "$XRAY_PIN_VERSION" ]; then
-        echo "Xray版本校验失败，拒绝安装"
-        echo "期望：$XRAY_PIN_VERSION"
-        echo "实际：$gotver"
-        rm -f "$tmp"
-        return 1
-    fi
-
-    mv -f "$tmp" "$out" || {
-        echo "无法替换 Xray 内核文件"
-        rm -f "$tmp"
-        return 1
-    }
-
-    chmod +x "$out"
-
-    echo "已安装固定版 Xray 内核：$gotver"
-    return 0
+url="https://github.com/yonggekkk/argosbx/releases/download/argosbx/xray-$cpu"; out="$HOME/agsbx/xray"; (command -v curl >/dev/null 2>&1 && curl -Lo "$out" -# --retry 2 "$url") || (command -v wget>/dev/null 2>&1 && timeout 3 wget -O "$out" --tries=2 "$url")
+chmod +x "$HOME/agsbx/xray"
+sbcore=$("$HOME/agsbx/xray" version 2>/dev/null | awk '/^Xray/{print $2}')
+echo "已安装Xray正式版内核：$sbcore"
 }
 upsingbox(){
-    if [ "$cpu" != "amd64" ]; then
-        echo "固定内核中没有适用于当前架构的 Sing-box AMD64 文件"
-        return 1
-    fi
-
-    url="$SINGBOX_PIN_URL"
-    out="$HOME/agsbx/sing-box"
-    tmp="$out.tmp.$$"
-
-    rm -f "$tmp"
-
-    if command -v curl >/dev/null 2>&1; then
-        curl -fL --retry 2 --connect-timeout 15 --max-time 300 \
-            -o "$tmp" "$url"
-        rc=$?
-    elif command -v wget >/dev/null 2>&1; then
-        timeout 300 wget --tries=2 -qO "$tmp" "$url"
-        rc=$?
-    else
-        echo "缺少 curl 和 wget，无法下载固定版 Sing-box"
-        rm -f "$tmp"
-        return 1
-    fi
-
-    if [ "$rc" -ne 0 ] || [ ! -s "$tmp" ]; then
-        echo "Sing-box固定内核下载失败"
-        rm -f "$tmp"
-        return 1
-    fi
-
-    chmod +x "$tmp" || {
-        echo "无法设置 Sing-box 可执行权限"
-        rm -f "$tmp"
-        return 1
-    }
-
-    gotsha=$(sha256sum "$tmp" 2>/dev/null | awk '{print $1}')
-    gotver=$("$tmp" version 2>/dev/null | awk '/version/{print $NF}')
-
-    if [ "$gotsha" != "$SINGBOX_PIN_SHA" ]; then
-        echo "Sing-box SHA-256 校验失败，拒绝安装"
-        echo "期望：$SINGBOX_PIN_SHA"
-        echo "实际：$gotsha"
-        rm -f "$tmp"
-        return 1
-    fi
-
-    if [ "$gotver" != "$SINGBOX_PIN_VERSION" ]; then
-        echo "Sing-box版本校验失败，拒绝安装"
-        echo "期望：$SINGBOX_PIN_VERSION"
-        echo "实际：$gotver"
-        rm -f "$tmp"
-        return 1
-    fi
-
-    mv -f "$tmp" "$out" || {
-        echo "无法替换 Sing-box 内核文件"
-        rm -f "$tmp"
-        return 1
-    }
-
-    chmod +x "$out"
-
-    echo "已安装固定版 Sing-box 内核：$gotver"
-    return 0
+url="https://github.com/yonggekkk/argosbx/releases/download/argosbx/sing-box-$cpu"; out="$HOME/agsbx/sing-box"; (command -v curl>/dev/null 2>&1 && curl -Lo "$out" -# --retry 2 "$url") || (command -v wget>/dev/null 2>&1 && timeout 3 wget -O "$out" --tries=2 "$url")
+chmod +x "$HOME/agsbx/sing-box"
+sbcore=$("$HOME/agsbx/sing-box" version 2>/dev/null | awk '/version/{print $NF}')
+echo "已安装Sing-box正式版内核：$sbcore"
 }
 insuuid(){
 if [ -z "$uuid" ] && [ ! -e "$HOME/agsbx/uuid" ]; then
@@ -306,21 +174,8 @@ installxray(){
 echo
 echo "=========启用xray内核========="
 mkdir -p "$HOME/agsbx/xrk"
-if [ -f /root/agsbx-reality-keystore/xrk/private_key ] &&
-   [ -f /root/agsbx-reality-keystore/xrk/public_key ] &&
-   [ -f /root/agsbx-reality-keystore/xrk/short_id ]; then
-    cp -f /root/agsbx-reality-keystore/xrk/private_key "$HOME/agsbx/xrk/private_key"
-    cp -f /root/agsbx-reality-keystore/xrk/public_key "$HOME/agsbx/xrk/public_key"
-    cp -f /root/agsbx-reality-keystore/xrk/short_id "$HOME/agsbx/xrk/short_id"
-    chmod 600 "$HOME/agsbx/xrk/private_key" \
-              "$HOME/agsbx/xrk/public_key" \
-              "$HOME/agsbx/xrk/short_id"
-fi
 if [ ! -e "$HOME/agsbx/xray" ]; then
-    upxray || {
-        echo "固定版 Xray下载或校验失败，安装终止"
-        exit 1
-    }
+upxray
 fi
 cat > "$HOME/agsbx/xr.json" <<EOF
 {
@@ -337,25 +192,13 @@ fi
 echo "$ym_vl_re" > "$HOME/agsbx/ym_vl_re"
 echo "Reality域名：$ym_vl_re"
 if [ ! -e "$HOME/agsbx/xrk/private_key" ]; then
-    key_pair=$("$HOME/agsbx/xray" x25519)
-
-    private_key=$(printf '%s\n' "$key_pair" |
-        awk '/^PrivateKey:/ {print $2; exit}')
-
-    public_key=$(printf '%s\n' "$key_pair" |
-        awk '/^Password \(PublicKey\):/ {print $3; exit}')
-
-    if [ -z "$private_key" ] || [ -z "$public_key" ] ||
-       [ "$public_key" = "(PublicKey):" ]; then
-        echo "Reality密钥解析失败，未写入密钥文件"
-        exit 1
-    fi
-
-    short_id=$(date +%s%N | sha256sum | cut -c 1-8)
-
-    printf '%s\n' "$private_key" > "$HOME/agsbx/xrk/private_key"
-    printf '%s\n' "$public_key" > "$HOME/agsbx/xrk/public_key"
-    printf '%s\n' "$short_id" > "$HOME/agsbx/xrk/short_id"
+key_pair=$("$HOME/agsbx/xray" x25519)
+private_key=$(echo "$key_pair" | grep "PrivateKey" | awk '{print $2}')
+public_key=$(echo "$key_pair" | grep "Password" | awk '{print $2}')
+short_id=$(date +%s%N | sha256sum | cut -c 1-8)
+echo "$private_key" > "$HOME/agsbx/xrk/private_key"
+echo "$public_key" > "$HOME/agsbx/xrk/public_key"
+echo "$short_id" > "$HOME/agsbx/xrk/short_id"
 fi
 private_key_x=$(cat "$HOME/agsbx/xrk/private_key")
 public_key_x=$(cat "$HOME/agsbx/xrk/public_key")
@@ -572,10 +415,7 @@ installsb(){
 echo
 echo "=========启用Sing-box内核========="
 if [ ! -e "$HOME/agsbx/sing-box" ]; then
-    upsingbox || {
-        echo "固定版 Sing-box下载或校验失败，安装终止"
-        exit 1
-    }
+upsingbox
 fi
 cat > "$HOME/agsbx/sb.json" <<EOF
 {
@@ -590,8 +430,8 @@ insuuid
 command -v openssl >/dev/null 2>&1 && openssl ecparam -genkey -name prime256v1 -out "$HOME/agsbx/private.key" >/dev/null 2>&1
 command -v openssl >/dev/null 2>&1 && openssl req -new -x509 -days 36500 -key "$HOME/agsbx/private.key" -out "$HOME/agsbx/cert.pem" -subj "/CN=www.bing.com" >/dev/null 2>&1
 if [ ! -f "$HOME/agsbx/private.key" ]; then
-url="https://raw.githubusercontent.com/penggan00/ss/main/private.key"; out="$HOME/agsbx/private.key"; (command -v curl>/dev/null 2>&1 && curl -Ls -o "$out" --retry 2 "$url") || (command -v wget>/dev/null 2>&1 && timeout 3 wget -q -O "$out" --tries=2 "$url")
-url="https://raw.githubusercontent.com/penggan00/ss/main/cert.pem"; out="$HOME/agsbx/cert.pem"; (command -v curl>/dev/null 2>&1 && curl -Ls -o "$out" --retry 2 "$url") || (command -v wget>/dev/null 2>&1 && timeout 3 wget -q -O "$out" --tries=2 "$url")
+url="https://github.com/yonggekkk/argosbx/releases/download/argosbx/private.key"; out="$HOME/agsbx/private.key"; (command -v curl>/dev/null 2>&1 && curl -Ls -o "$out" --retry 2 "$url") || (command -v wget>/dev/null 2>&1 && timeout 3 wget -q -O "$out" --tries=2 "$url")
+url="https://github.com/yonggekkk/argosbx/releases/download/argosbx/cert.pem"; out="$HOME/agsbx/cert.pem"; (command -v curl>/dev/null 2>&1 && curl -Ls -o "$out" --retry 2 "$url") || (command -v wget>/dev/null 2>&1 && timeout 3 wget -q -O "$out" --tries=2 "$url")
 fi
 if [ -n "$hyp" ]; then
 hyp=hypt
@@ -951,11 +791,9 @@ cat >> "$HOME/agsbx/xr.json" <<EOF
         "settings":{
         "domainStrategy":"${wxryx}"
        },
-       "streamSettings":{
-         "sockopt":{
-           "dialerProxy":"x-warp-out"
-         }
-       }
+       "proxySettings":{
+       "tag":"x-warp-out"
+     }
 }
   ],
   "routing": {
@@ -997,39 +835,21 @@ systemctl daemon-reload >/dev/null 2>&1
 systemctl enable xr >/dev/null 2>&1
 systemctl start xr >/dev/null 2>&1
 elif command -v rc-service >/dev/null 2>&1 && [ "$EUID" -eq 0 ]; then
-cat > /etc/init.d/xray <<'EOF'
+cat > /etc/init.d/xray <<EOF
 #!/sbin/openrc-run
 description="xr service"
 command="/root/agsbx/xray"
 command_args="run -c /root/agsbx/xr.json"
-command_background="yes"
+command_background=yes
 pidfile="/run/xray.pid"
-
+command_background="yes"
 depend() {
-    need net
-}
-
-start_pre() {
-    modprobe tun 2>/dev/null || true
-
-    if [ ! -c /dev/net/tun ]; then
-        mkdir -p /dev/net || return 1
-
-        if [ -e /dev/net/tun ]; then
-            echo "/dev/net/tun 已存在，但不是字符设备"
-            return 1
-        fi
-
-        mknod /dev/net/tun c 10 200 || return 1
-    fi
-
-    chmod 600 /dev/net/tun || return 1
+need net
 }
 EOF
-chmod +x /etc/init.d/xray
-rc-update add xray default
-rc-service xray start
-
+chmod +x /etc/init.d/xray >/dev/null 2>&1
+rc-update add xray default >/dev/null 2>&1
+rc-service xray start >/dev/null 2>&1
 else
 nohup "$HOME/agsbx/xray" run -c "$HOME/agsbx/xr.json" >/dev/null 2>&1 &
 fi
@@ -1106,44 +926,21 @@ systemctl daemon-reload >/dev/null 2>&1
 systemctl enable sb >/dev/null 2>&1
 systemctl start sb >/dev/null 2>&1
 elif command -v rc-service >/dev/null 2>&1 && [ "$EUID" -eq 0 ]; then
-
-cat > /etc/init.d/sing-box <<'EOF'
+cat > /etc/init.d/sing-box <<EOF
 #!/sbin/openrc-run
-description="Sing-box proxy service"
-
+description="sb service"
 command="/root/agsbx/sing-box"
 command_args="run -c /root/agsbx/sb.json"
-
 command_background=yes
 pidfile="/run/sing-box.pid"
-command_user="root"
-
-supervisor=supervise-daemon
-respawn_delay=3   
-respawn_max=0
-respawn_timeout=30
-
+command_background="yes"
 depend() {
-    need net
-    after firewall
-}
-
-stop() {
-    default_stop
-    if [ -f "${pidfile}" ]; then
-        rm -f "${pidfile}"
-    fi
+need net
 }
 EOF
-# 2. 设置执行权限
-chmod +x /etc/init.d/sing-box
-# 3. 添加到默认运行级别
-rc-update add sing-box default
-# 4. 启动服务
-rc-service sing-box start
-#每日定时重启
-(crontab -l 2>/dev/null | grep -v "sing-box") | crontab -
-(crontab -l 2>/dev/null; echo "0 5 * * * /sbin/rc-service sing-box restart") | crontab -
+chmod +x /etc/init.d/sing-box >/dev/null 2>&1
+rc-update add sing-box default >/dev/null 2>&1
+rc-service sing-box start >/dev/null 2>&1
 else
 nohup "$HOME/agsbx/sing-box" run -c "$HOME/agsbx/sb.json" >/dev/null 2>&1 &
 fi
@@ -1616,14 +1413,6 @@ fi
 
 if [ "$1" = "del" ]; then
 cleandel
-
-mkdir -p /root/agsbx-reality-keystore/xrk
-cp -f /root/agsbx/xrk/private_key /root/agsbx-reality-keystore/xrk/private_key 2>/dev/null
-cp -f /root/agsbx/xrk/public_key /root/agsbx-reality-keystore/xrk/public_key 2>/dev/null
-cp -f /root/agsbx/xrk/short_id /root/agsbx-reality-keystore/xrk/short_id 2>/dev/null
-chmod 700 /root/agsbx-reality-keystore
-chmod 600 /root/agsbx-reality-keystore/xrk/* 2>/dev/null
-
 rm -rf "$HOME/agsbx" "$HOME/agsb"
 echo "卸载完成"
 echo "欢迎继续使用甬哥侃侃侃ygkkk的Argosbx一键无交互小钢炮脚本💣" && sleep 2
@@ -1639,44 +1428,15 @@ elif [ "$1" = "list" ]; then
 cip
 exit
 elif [ "$1" = "upx" ]; then
-    for P in /proc/[0-9]*; do
-        [ -L "$P/exe" ] || continue
-        TARGET=$(readlink -f "$P/exe" 2>/dev/null) || continue
-        case "$TARGET" in
-            *"/agsbx/x"*) kill "$(basename "$P")" 2>/dev/null ;;
-        esac
-    done
-
-    if upxray; then
-        xrestart
-        echo "Xray固定内核更新完成"
-        sleep 2
-        cip
-    else
-        echo "Xray固定内核校验失败，已保留原内核"
-        xrestart
-    fi
-    exit
-
+for P in /proc/[0-9]*; do [ -L "$P/exe" ] || continue; TARGET=$(readlink -f "$P/exe" 2>/dev/null) || continue; case "$TARGET" in *"/agsbx/x"*) kill "$(basename "$P")" 2>/dev/null ;; esac; done
+kill -15 $(pgrep -f 'agsbx/x' 2>/dev/null) >/dev/null 2>&1
+upxray && xrestart && echo "Xray内核更新完成" && sleep 2 && cip
+exit
 elif [ "$1" = "ups" ]; then
-    for P in /proc/[0-9]*; do
-        [ -L "$P/exe" ] || continue
-        TARGET=$(readlink -f "$P/exe" 2>/dev/null) || continue
-        case "$TARGET" in
-            *"/agsbx/s"*) kill "$(basename "$P")" 2>/dev/null ;;
-        esac
-    done
-
-    if upsingbox; then
-        sbrestart
-        echo "Sing-box固定内核更新完成"
-        sleep 2
-        cip
-    else
-        echo "Sing-box固定内核校验失败，已保留原内核"
-        sbrestart
-    fi
-    exit
+for P in /proc/[0-9]*; do [ -L "$P/exe" ] || continue; TARGET=$(readlink -f "$P/exe" 2>/dev/null) || continue; case "$TARGET" in *"/agsbx/s"*) kill "$(basename "$P")" 2>/dev/null ;; esac; done
+kill -15 $(pgrep -f 'agsbx/s' 2>/dev/null) >/dev/null 2>&1
+upsingbox && sbrestart && echo "Sing-box内核更新完成" && sleep 2 && cip
+exit
 elif [ "$1" = "res" ]; then
 for P in /proc/[0-9]*; do
 [ -L "$P/exe" ] || continue
