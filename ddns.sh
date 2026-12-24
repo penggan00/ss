@@ -426,8 +426,21 @@ run_update() {
     [ "$FORCE_IPV6_MODE" != "ipv4" ] || [ -n "$IPV4" ] || fail "无法获取公网 IPv4 地址"
     [ "$FORCE_IPV6_MODE" != "ipv6" ] || [ -n "$IPV6" ] || fail "无法获取公网 IPv6 地址"
 
-    CURRENT_CONFIG=$(printf '%s\n' "$DOMAIN" "$SUB" "$CF_PROXY" "$CF_TTL" "$FORCE_IPV6_MODE" |
-        cksum | awk '{print $1 ":" $2}') || fail "无法计算本地配置状态"
+    old_ifs=$IFS
+    IFS=,
+    set -f
+    set -- $SUB
+    set +f
+    IFS=$old_ifs
+    for sub in "$@"; do
+        sub=$(printf '%s' "$sub" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+        [ -n "$sub" ] || fail "SUB 中存在空子域名"
+        if [ "$sub" != "@" ]; then
+            printf '%s\n' "$sub" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$' ||
+                fail "子域名格式不正确：$sub"
+        fi
+    done
+    CURRENT_CONFIG="${DOMAIN}|${SUB}|${CF_PROXY}|${CF_TTL}|${FORCE_IPV6_MODE}"
     CACHE_CONFIG=
     CACHE_IPV4=
     CACHE_IPV6=
@@ -453,21 +466,6 @@ run_update() {
         log "公网 IP 未变化，跳过 Cloudflare API 请求"
         return 0
     fi
-
-    old_ifs=$IFS
-    IFS=,
-    set -f
-    set -- $SUB
-    set +f
-    IFS=$old_ifs
-    for sub in "$@"; do
-        sub=$(printf '%s' "$sub" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-        [ -n "$sub" ] || fail "SUB 中存在空子域名"
-        if [ "$sub" != "@" ]; then
-            printf '%s\n' "$sub" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$' ||
-                fail "子域名格式不正确：$sub"
-        fi
-    done
 
     zone_response=$(api_get "https://api.cloudflare.com/client/v4/zones?name=$DOMAIN") ||
         fail "请求 Cloudflare Zone 信息失败"
