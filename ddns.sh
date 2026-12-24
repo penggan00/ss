@@ -196,12 +196,21 @@ install_self() {
 
 setup_cron() {
     cron_file=/etc/crontabs/root
+    tmp_file="${cron_file}.tmp"
+
     mkdir -p /etc/crontabs || fail "无法创建 cron 配置目录"
     touch "$cron_file" || fail "无法创建 cron 配置文件"
-    if ! grep -Fq "$INSTALL_PATH --update" "$cron_file"; then
-        printf '*/5 * * * * %s --update >> %s 2>&1\n' "$INSTALL_PATH" "$LOG_PATH" >> "$cron_file" ||
-            fail "无法写入 cron 配置"
-    fi
+
+    awk -v task="$INSTALL_PATH --update" \
+        'index($0, task) == 0 { print }' "$cron_file" > "$tmp_file" ||
+        fail "无法更新 cron 配置"
+
+    printf '*/10 * * * * %s --update >/dev/null 2>&1\n' "$INSTALL_PATH" >> "$tmp_file" ||
+        fail "无法写入 cron 配置"
+
+    chmod 600 "$tmp_file" || fail "无法设置 cron 配置权限"
+    mv "$tmp_file" "$cron_file" || fail "无法替换 cron 配置"
+
     if [ -x /etc/init.d/cron ]; then
         /etc/init.d/cron enable >/dev/null 2>&1 || true
         /etc/init.d/cron restart >/dev/null 2>&1 || /etc/init.d/cron start >/dev/null 2>&1 || true
