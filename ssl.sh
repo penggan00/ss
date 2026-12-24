@@ -13,7 +13,7 @@ if [[ "${1:-}" == "del" ]]; then
 
   if [[ ! "$DOMAIN" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]; then
     echo "用法：bash ssl.sh del 完整域名" >&2
-    echo "例如：bash ssl.sh del rsshub.215155.xyz" >&2
+    echo "例如：bash ssl.sh del rsshub.web.xyz" >&2
     exit 2
   fi
 
@@ -39,11 +39,11 @@ usage() {
   bash ssl.sh -e 邮箱 -d 基础域名 -s 子域名列表 -p 端口列表 -t CloudflareToken
 
 部署示例：
-  bash ssl.sh -e admin@example.com -d 215155.xyz -s "rsshub,ltv,alist" -p "8073,8080,5244" -t 'CloudflareToken'
+  bash ssl.sh -e admin@example.com -d web.xyz -s "rsshub,ltv,alist" -p "8073,8080,5244" -t 'CloudflareToken'
 
 删除示例：
-  bash ssl.sh del rsshub.215155.xyz
-  bash ssl.sh del ltv.215155.xyz
+  bash ssl.sh del rsshub.web.xyz
+  bash ssl.sh del ltv.web.xyz
 
 说明：
   -s 和 -p 以逗号分隔，数量必须相同。
