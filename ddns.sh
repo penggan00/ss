@@ -5,6 +5,7 @@ set -u
 SCRIPT_URL="https://raw.githubusercontent.com/penggan00/ss/main/ddns.sh"
 INSTALL_PATH="/usr/local/bin/ddns.sh"
 CONFIG_PATH="/etc/cf-ddns.env"
+STATE_PATH="/etc/cf-ddns.state"
 LOG_PATH="/var/log/cf-ddns.log"
 
 log() {
@@ -88,6 +89,9 @@ Cloudflare DDNS 安装/更新脚本
   FORCE_IPV6=1：仅更新 IPv6（AAAA）
   省略 FORCE_IPV6：同时更新 IPv4（A）和 IPv6（AAAA）
 CF_PROXY=1、CF_TTL=auto
+
+脚本会将最后成功同步的 IP 状态保存在 /etc/cf-ddns.state。
+IP 和配置均未变化时跳过 Cloudflare API 请求。
 EOF
             exit 0
             ;;
@@ -374,6 +378,18 @@ update_record() {
     fi
 }
 
+write_state() {
+    state_tmp="${STATE_PATH}.tmp.$$"
+    umask 077
+    {
+        printf 'CONFIG=%s\n' "$CURRENT_CONFIG"
+        printf 'IPV4=%s\n' "$CACHE_IPV4"
+        printf 'IPV6=%s\n' "$CACHE_IPV6"
+    } > "$state_tmp" || fail "无法写入本地状态缓存"
+    chmod 600 "$state_tmp" || fail "无法设置状态缓存权限"
+    mv "$state_tmp" "$STATE_PATH" || fail "无法保存本地状态缓存"
+}
+
 run_update() {
     command -v curl >/dev/null 2>&1 || fail "找不到 curl"
     if [ "$CF_PROXY" = "1" ]; then
@@ -410,10 +426,33 @@ run_update() {
     [ "$FORCE_IPV6_MODE" != "ipv4" ] || [ -n "$IPV4" ] || fail "无法获取公网 IPv4 地址"
     [ "$FORCE_IPV6_MODE" != "ipv6" ] || [ -n "$IPV6" ] || fail "无法获取公网 IPv6 地址"
 
-    zone_response=$(api_get "https://api.cloudflare.com/client/v4/zones?name=$DOMAIN") ||
-        fail "请求 Cloudflare Zone 信息失败"
-    ZONE_ID=$(printf '%s' "$zone_response" | grep -o '"id":"[^"]*"' | head -n 1 | sed 's/^"id":"//;s/"$//')
-    [ -n "$ZONE_ID" ] || fail "无法获取 Zone ID；请检查 Token 权限和域名"
+    CURRENT_CONFIG=$(printf '%s\n' "$DOMAIN" "$SUB" "$CF_PROXY" "$CF_TTL" "$FORCE_IPV6_MODE" |
+        cksum | awk '{print $1 ":" $2}') || fail "无法计算本地配置状态"
+    CACHE_CONFIG=
+    CACHE_IPV4=
+    CACHE_IPV6=
+    if [ -r "$STATE_PATH" ]; then
+        CACHE_CONFIG=$(sed -n 's/^CONFIG=//p' "$STATE_PATH" | head -n 1)
+        CACHE_IPV4=$(sed -n 's/^IPV4=//p' "$STATE_PATH" | head -n 1)
+        CACHE_IPV6=$(sed -n 's/^IPV6=//p' "$STATE_PATH" | head -n 1)
+    fi
+    if [ "$CACHE_CONFIG" != "$CURRENT_CONFIG" ]; then
+        CACHE_IPV4=
+        CACHE_IPV6=
+    fi
+
+    NEED_IPV4=0
+    NEED_IPV6=0
+    if [ -n "$IPV4" ] && [ "$IPV4" != "$CACHE_IPV4" ]; then
+        NEED_IPV4=1
+    fi
+    if [ -n "$IPV6" ] && [ "$IPV6" != "$CACHE_IPV6" ]; then
+        NEED_IPV6=1
+    fi
+    if [ "$NEED_IPV4" -eq 0 ] && [ "$NEED_IPV6" -eq 0 ]; then
+        log "公网 IP 未变化，跳过 Cloudflare API 请求"
+        return 0
+    fi
 
     old_ifs=$IFS
     IFS=,
@@ -424,22 +463,48 @@ run_update() {
     for sub in "$@"; do
         sub=$(printf '%s' "$sub" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
         [ -n "$sub" ] || fail "SUB 中存在空子域名"
-        if [ "$sub" = "@" ]; then
-            full_domain=$DOMAIN
-        else
+        if [ "$sub" != "@" ]; then
             printf '%s\n' "$sub" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$' ||
                 fail "子域名格式不正确：$sub"
-            full_domain=$sub.$DOMAIN
-        fi
-        if [ -n "$IPV4" ]; then
-            update_record "$full_domain" "$IPV4" "A"
-            sleep 1
-        fi
-        if [ -n "$IPV6" ]; then
-            update_record "$full_domain" "$IPV6" "AAAA"
-            sleep 1
         fi
     done
+
+    zone_response=$(api_get "https://api.cloudflare.com/client/v4/zones?name=$DOMAIN") ||
+        fail "请求 Cloudflare Zone 信息失败"
+    ZONE_ID=$(printf '%s' "$zone_response" | grep -o '"id":"[^"]*"' | head -n 1 | sed 's/^"id":"//;s/"$//')
+    [ -n "$ZONE_ID" ] || fail "无法获取 Zone ID；请检查 Token 权限和域名"
+
+    if [ "$NEED_IPV4" -eq 1 ]; then
+        for sub in "$@"; do
+            sub=$(printf '%s' "$sub" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            if [ "$sub" = "@" ]; then
+                full_domain=$DOMAIN
+            else
+                full_domain=$sub.$DOMAIN
+            fi
+            update_record "$full_domain" "$IPV4" "A"
+            sleep 1
+        done
+        CACHE_CONFIG=$CURRENT_CONFIG
+        CACHE_IPV4=$IPV4
+        write_state
+    fi
+
+    if [ "$NEED_IPV6" -eq 1 ]; then
+        for sub in "$@"; do
+            sub=$(printf '%s' "$sub" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            if [ "$sub" = "@" ]; then
+                full_domain=$DOMAIN
+            else
+                full_domain=$sub.$DOMAIN
+            fi
+            update_record "$full_domain" "$IPV6" "AAAA"
+            sleep 1
+        done
+        CACHE_CONFIG=$CURRENT_CONFIG
+        CACHE_IPV6=$IPV6
+        write_state
+    fi
     log "DDNS 更新完成"
 }
 
