@@ -31,8 +31,19 @@ detect_system() {
 SYS_TYPE=$(detect_system)
 RUN_ONLY=0
 HAVE_CONFIG_ARGS=0
+FORCE_IPV6_SET=0
+FORCE_IPV6_MODE=both
 if [ -n "${CF_KEY:-}${DOMAIN:-}${SUB:-}" ]; then
     HAVE_CONFIG_ARGS=1
+fi
+if [ -n "${FORCE_IPV6:-}" ]; then
+    FORCE_IPV6_SET=1
+    case "${FORCE_IPV6}" in
+        0) FORCE_IPV6_MODE=ipv4 ;;
+        1) FORCE_IPV6_MODE=ipv6 ;;
+        ""|both|dual) FORCE_IPV6_MODE=both ;;
+        *) fail "FORCE_IPV6 只能是 0、1 或省略" ;;
+    esac
 fi
 
 set_config_value() {
@@ -45,7 +56,15 @@ set_config_value() {
         SUB) SUB=$config_value ;;
         CF_PROXY) CF_PROXY=$config_value ;;
         CF_TTL) CF_TTL=$config_value ;;
-        FORCE_IPV6) FORCE_IPV6=$config_value ;;
+        FORCE_IPV6)
+            FORCE_IPV6_SET=1
+            case "$config_value" in
+                0) FORCE_IPV6_MODE=ipv4 ;;
+                1) FORCE_IPV6_MODE=ipv6 ;;
+                ""|both|dual) FORCE_IPV6_MODE=both ;;
+                *) fail "FORCE_IPV6 只能是 0、1 或省略" ;;
+            esac
+            ;;
         *) fail "不支持的参数：$config_name" ;;
     esac
 }
@@ -64,7 +83,11 @@ Cloudflare DDNS 安装/更新脚本
 更新已保存的配置：
   /usr/local/bin/ddns.sh --update
 
-可选参数：FORCE_IPV6=1（强制 AAAA）、CF_PROXY=1、CF_TTL=auto
+可选参数：
+  FORCE_IPV6=0：仅更新 IPv4（A）
+  FORCE_IPV6=1：仅更新 IPv6（AAAA）
+  省略 FORCE_IPV6：同时更新 IPv4（A）和 IPv6（AAAA）
+CF_PROXY=1、CF_TTL=auto
 EOF
             exit 0
             ;;
@@ -78,6 +101,13 @@ if [ "$RUN_ONLY" -eq 1 ] || [ "$HAVE_CONFIG_ARGS" -eq 0 ]; then
     set -a
     . "$CONFIG_PATH"
     set +a
+    if [ "$FORCE_IPV6_SET" -eq 0 ]; then
+        case "${FORCE_IPV6:-}" in
+            1) FORCE_IPV6_MODE=ipv6 ;;
+            0) FORCE_IPV6_MODE=ipv4 ;;
+            ""|both|dual) FORCE_IPV6_MODE=both ;;
+        esac
+    fi
 fi
 
 : "${CF_KEY:=}"
@@ -85,8 +115,6 @@ fi
 : "${SUB:=}"
 : "${CF_PROXY:=0}"
 : "${CF_TTL:=auto}"
-: "${FORCE_IPV6:=0}"
-
 [ -n "$CF_KEY" ] || fail "CF_KEY 不能为空"
 [ -n "$DOMAIN" ] || fail "DOMAIN 不能为空"
 [ -n "$SUB" ] || fail "SUB 不能为空"
@@ -94,7 +122,6 @@ fi
 printf '%s\n' "$DOMAIN" | grep -Eq '^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$' ||
     fail "DOMAIN 格式不正确，必须是完整域名"
 case "$CF_PROXY" in 0|1) ;; *) fail "CF_PROXY 只能是 0 或 1" ;; esac
-case "$FORCE_IPV6" in 0|1) ;; *) fail "FORCE_IPV6 只能是 0 或 1" ;; esac
 case "$CF_TTL" in
     auto|AUTO|"") CF_TTL=1 ;;
     *[!0-9]*) fail "CF_TTL 必须是数字或 auto" ;;
@@ -110,13 +137,18 @@ quote_value() {
 
 write_config() {
     umask 077
+    case "$FORCE_IPV6_MODE" in
+        ipv4) FORCE_IPV6_VALUE=0 ;;
+        ipv6) FORCE_IPV6_VALUE=1 ;;
+        both) FORCE_IPV6_VALUE="" ;;
+    esac
     {
         printf "CF_KEY='%s'\n" "$(quote_value "$CF_KEY")"
         printf "DOMAIN='%s'\n" "$(quote_value "$DOMAIN")"
         printf "SUB='%s'\n" "$(quote_value "$SUB")"
         printf "CF_PROXY='%s'\n" "$(quote_value "$CF_PROXY")"
         printf "CF_TTL='%s'\n" "$(quote_value "$CF_TTL")"
-        printf "FORCE_IPV6='%s'\n" "$(quote_value "$FORCE_IPV6")"
+        printf "FORCE_IPV6='%s'\n" "$(quote_value "$FORCE_IPV6_VALUE")"
     } > "$CONFIG_PATH.tmp" || fail "无法写入配置文件"
     chmod 600 "$CONFIG_PATH.tmp" || fail "无法设置配置文件权限"
     mv "$CONFIG_PATH.tmp" "$CONFIG_PATH" || fail "无法保存配置文件"
@@ -261,22 +293,12 @@ is_public_ipv6() {
     esac
 }
 
-get_ip() {
-    if [ "$FORCE_IPV6" = "1" ]; then
-        IP=$(curl -fsS --connect-timeout 10 -6 https://api64.ipify.org 2>/dev/null | tr -d '\r\n') ||
-            fail "无法获取 IPv6 地址"
-        is_public_ipv6 "$IP" || fail "检测到的 IPv6 地址不是公网地址"
-        TYPE=AAAA
-    else
-        IP=$(curl -fsS --connect-timeout 10 -4 https://api.ipify.org 2>/dev/null | tr -d '\r\n') || IP=
-        if is_public_ipv4 "$IP"; then
-            TYPE=A
-        else
-            IP=$(curl -fsS --connect-timeout 10 -6 https://api64.ipify.org 2>/dev/null | tr -d '\r\n') || IP=
-            is_public_ipv6 "$IP" || fail "无法获取公网 IPv4 或 IPv6 地址"
-            TYPE=AAAA
-        fi
-    fi
+get_ipv4() {
+    curl -fsS --connect-timeout 10 -4 https://api.ipify.org 2>/dev/null | tr -d '\r\n'
+}
+
+get_ipv6() {
+    curl -fsS --connect-timeout 10 -6 https://api64.ipify.org 2>/dev/null | tr -d '\r\n'
 }
 
 api_get() {
@@ -287,11 +309,13 @@ api_get() {
 
 update_record() {
     full_domain=$1
-    record_response=$(api_get "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?type=$TYPE&name=$full_domain") ||
+    record_ip=$2
+    record_type=$3
+    record_response=$(api_get "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?type=$record_type&name=$full_domain") ||
         fail "读取 $full_domain DNS 记录失败"
     record_id=$(printf '%s' "$record_response" | grep -o '"id":"[^"]*"' | head -n 1 | sed 's/^"id":"//;s/"$//')
     data=$(printf '{"type":"%s","name":"%s","content":"%s","ttl":%s,"proxied":%s}' \
-        "$TYPE" "$full_domain" "$IP" "$CF_TTL" "$PROXY")
+        "$record_type" "$full_domain" "$record_ip" "$CF_TTL" "$PROXY")
     if [ -n "$record_id" ]; then
         response=$(curl -fsS --connect-timeout 10 -X PUT \
             "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records/$record_id" \
@@ -304,7 +328,7 @@ update_record() {
             fail "创建 $full_domain 失败"
     fi
     if printf '%s' "$response" | grep -q '"success":true'; then
-        log "已更新 $full_domain -> $IP ($TYPE)"
+        log "已更新 $full_domain -> $record_ip ($record_type)"
     else
         error_message=$(printf '%s' "$response" | grep -o '"message":"[^"]*"' | head -n 1)
         fail "$full_domain 更新失败：${error_message:-Cloudflare API 返回失败}"
@@ -320,8 +344,32 @@ run_update() {
     fi
 
     log "检测系统：$SYS_TYPE；获取公网 IP..."
-    get_ip
-    log "使用 $TYPE：$IP"
+    IPV4=
+    IPV6=
+
+    if [ "$FORCE_IPV6_MODE" = "ipv4" ] || [ "$FORCE_IPV6_MODE" = "both" ]; then
+        IPV4=$(get_ipv4 2>/dev/null || true)
+        if is_public_ipv4 "$IPV4"; then
+            log "使用 A：$IPV4"
+        else
+            IPV4=
+            log "未获取到公网 IPv4"
+        fi
+    fi
+
+    if [ "$FORCE_IPV6_MODE" = "ipv6" ] || [ "$FORCE_IPV6_MODE" = "both" ]; then
+        IPV6=$(get_ipv6 2>/dev/null || true)
+        if is_public_ipv6 "$IPV6"; then
+            log "使用 AAAA：$IPV6"
+        else
+            IPV6=
+            log "未获取到公网 IPv6"
+        fi
+    fi
+
+    [ -n "$IPV4" ] || [ -n "$IPV6" ] || fail "无法获取公网 IPv4 或 IPv6 地址"
+    [ "$FORCE_IPV6_MODE" != "ipv4" ] || [ -n "$IPV4" ] || fail "无法获取公网 IPv4 地址"
+    [ "$FORCE_IPV6_MODE" != "ipv6" ] || [ -n "$IPV6" ] || fail "无法获取公网 IPv6 地址"
 
     zone_response=$(api_get "https://api.cloudflare.com/client/v4/zones?name=$DOMAIN") ||
         fail "请求 Cloudflare Zone 信息失败"
@@ -344,8 +392,14 @@ run_update() {
                 fail "子域名格式不正确：$sub"
             full_domain=$sub.$DOMAIN
         fi
-        update_record "$full_domain"
-        sleep 1
+        if [ -n "$IPV4" ]; then
+            update_record "$full_domain" "$IPV4" "A"
+            sleep 1
+        fi
+        if [ -n "$IPV6" ]; then
+            update_record "$full_domain" "$IPV6" "AAAA"
+            sleep 1
+        fi
     done
     log "DDNS 更新完成"
 }
