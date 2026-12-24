@@ -287,8 +287,13 @@ is_public_ipv4() {
 
 is_public_ipv6() {
     case "$(printf '%s' "$1" | tr 'A-F' 'a-f')" in
-        ''|fc*|fd*|fe8*|fe9*|fea*|feb*|::1|2001:db8:*) return 1 ;;
-        *:*) return 0 ;;
+        2???*:*)
+            case "$(printf '%s' "$1" | tr 'A-F' 'a-f')" in
+                2001:db8:*) return 1 ;;
+                *) return 0 ;;
+            esac
+            ;;
+        3???*:*) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -298,7 +303,32 @@ get_ipv4() {
 }
 
 get_ipv6() {
-    curl -fsS --connect-timeout 10 -6 https://api64.ipify.org 2>/dev/null | tr -d '\r\n'
+    if [ "$SYS_TYPE" = "openwrt" ]; then
+        route_devices=$(ip -6 route show default 2>/dev/null |
+            awk '{for (i = 1; i <= NF; i++) if ($i == "dev") {print $(i + 1); break}}')
+        devices="$route_devices pppoe-wan wan wan6"
+        all_devices=$(ip -o link show 2>/dev/null | awk -F': ' '{print $2}' | sed 's/@.*//')
+        for device in $devices $all_devices; do
+            [ -n "$device" ] || continue
+            address=$(ip -6 addr show dev "$device" 2>/dev/null |
+                awk '$1 == "inet6" { for (i = 1; i < NF; i++) if ($i == "scope" && $(i + 1) == "global") { split($2, a, "/"); print a[1] } }')
+            for candidate in $address; do
+                if is_public_ipv6 "$candidate"; then
+                    printf '%s\n' "$candidate"
+                    return 0
+                fi
+            done
+        done
+    fi
+
+    for service in https://api64.ipify.org https://ipv6.icanhazip.com https://v6.ident.me; do
+        address=$(curl -fsS --connect-timeout 10 -6 "$service" 2>/dev/null | tr -d '\r\n' || true)
+        if is_public_ipv6 "$address"; then
+            printf '%s\n' "$address"
+            return 0
+        fi
+    done
+    return 1
 }
 
 api_get() {
