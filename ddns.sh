@@ -259,7 +259,7 @@ Description=Run Cloudflare DDNS periodically
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=5min
+OnUnitActiveSec=10min
 RandomizedDelaySec=30
 Unit=cf-ddns.service
 
