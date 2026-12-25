@@ -21,6 +21,10 @@ declare -A FILES_TO_MONITOR=(
     ["qq.py"]="https://raw.githubusercontent.com/penggan00/rss/main/qq.py"
     ["mail.py"]="https://raw.githubusercontent.com/penggan00/rss/main/mail.py"
 
+    ["rss.sh"]="https://raw.githubusercontent.com/penggan00/rss/main/rss.sh"
+    ["usd.sh"]="https://raw.githubusercontent.com/penggan00/rss/main/usd.sh"
+    ["mail.sh"]="https://raw.githubusercontent.com/penggan00/rss/main/mail.sh"
+
 )
 
 # 检查依赖
