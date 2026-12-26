@@ -1,10 +1,40 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-DOMAIN="ss.215155.xyz"
-PORT_RANGE="51000-51200"
-CERT="/etc/letsencrypt/live/ss.215155.xyz/fullchain.pem"
-KEY="/etc/letsencrypt/live/ss.215155.xyz/privkey.pem"
+if [[ "$#" -ne 3 ]]; then
+  echo "用法：bash hysteria2-install.sh <域名> <端口或端口范围> <密码>" >&2
+  echo "示例：bash hysteria2-install.sh hy.example.com 51000-51200 '请替换为自定义密码'" >&2
+  exit 2
+fi
+
+DOMAIN="$1"
+PORT_RANGE="$2"
+PASSWORD="$3"
+
+if [[ ! "$DOMAIN" =~ ^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?))+$ ]]; then
+  echo "域名格式无效：${DOMAIN}" >&2
+  exit 2
+fi
+
+if [[ ! "$PORT_RANGE" =~ ^([0-9]{1,5})(-([0-9]{1,5}))?$ ]]; then
+  echo "端口格式无效，请用单端口或范围（例如 443 或 51000-51200）" >&2
+  exit 2
+fi
+PORT_START=$((10#${BASH_REMATCH[1]}))
+PORT_END="${BASH_REMATCH[3]:-${BASH_REMATCH[1]}}"
+PORT_END=$((10#$PORT_END))
+if (( PORT_START < 1 || PORT_END > 65535 || PORT_START > PORT_END )); then
+  echo "端口必须在 1-65535 范围内，且范围起始端口不能大于结束端口" >&2
+  exit 2
+fi
+
+if [[ ${#PASSWORD} -lt 8 || ! "$PASSWORD" =~ ^[A-Za-z0-9._~-]+$ ]]; then
+  echo "密码至少 8 位，只能使用字母、数字、点、下划线、波浪号和连字符" >&2
+  exit 2
+fi
+
+CERT="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
+KEY="/etc/letsencrypt/live/${DOMAIN}/privkey.pem"
 HY_VERSION="2.14.1"
 HY_ARCH="amd64"
 HY_FILE="hysteria-linux-${HY_ARCH}-v${HY_VERSION}"
@@ -56,7 +86,6 @@ if ! download_and_verify "$GITHUB_URL"; then
 fi
 install -m 0755 "$TMP_BIN" /usr/local/bin/hysteria
 
-PASSWORD="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
 mkdir -p /etc/hysteria
 cat > /etc/hysteria/config.yaml <<EOF
 listen: :${PORT_RANGE}
@@ -139,5 +168,5 @@ else
 fi
 echo
 echo "客户端分享链接（含密码，请勿公开）："
-echo "hysteria2://${PASSWORD}@${DOMAIN}:51000/?sni=${DOMAIN}#${DOMAIN}"
+echo "hysteria2://${PASSWORD}@${DOMAIN}:${PORT_START}/?sni=${DOMAIN}#${DOMAIN}"
 echo "如需客户端端口跳跃，请在客户端配置 server: ${DOMAIN}:${PORT_RANGE} 和 hopInterval: 30s。"
