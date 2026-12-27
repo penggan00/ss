@@ -75,11 +75,11 @@ fi
 
 if [[ -f /etc/alpine-release ]]; then
   OS="alpine"
-  apk add --no-cache curl ca-certificates nftables
+  apk add --no-cache curl ca-certificates nftables jq openrc
 elif [[ -f /etc/debian_version ]]; then
   OS="debian"
   apt-get update
-  apt-get install -y curl ca-certificates nftables
+  apt-get install -y curl ca-certificates nftables jq
 else
   echo "仅支持 Debian/Ubuntu 和 Alpine" >&2
   exit 1
@@ -97,6 +97,102 @@ if ! download_and_verify "$GITHUB_URL"; then
   download_and_verify "$UPSTREAM_URL"
 fi
 install -m 0755 "$TMP_BIN" /usr/local/bin/hysteria
+
+if [[ "$OS" == "alpine" ]] &&
+   ! command -v supervise-daemon >/dev/null 2>&1; then
+  echo "Alpine OpenRC 的 supervise-daemon 不可用；无法安全配置服务自启。" >&2
+  exit 1
+fi
+if [[ "$OS" == "alpine" ]] &&
+   { ! command -v rc-service >/dev/null 2>&1 || ! command -v rc-update >/dev/null 2>&1; }; then
+  echo "Alpine OpenRC 管理命令不可用；无法配置服务自启。" >&2
+  exit 1
+fi
+
+cat > /usr/local/sbin/hysteria-firewall-open <<EOF
+#!/usr/bin/env bash
+set -Eeuo pipefail
+PORT_START="${PORT_START}"
+PORT_END="${PORT_END}"
+PORT_RANGE="${PORT_RANGE}"
+NFT_COMMENT="hysteria2-\${PORT_START}-\${PORT_END}"
+UFW_RANGE="\${PORT_START}"
+if [[ "\${PORT_START}" != "\${PORT_END}" ]]; then
+  UFW_RANGE="\${PORT_START}:\${PORT_END}"
+fi
+UFW_COMMENT="Hysteria2-\${PORT_START}-\${PORT_END}"
+UFW_ACTIVE=0
+FIREWALLD_ACTIVE=0
+FIREWALL_HANDLED=0
+
+if command -v ufw >/dev/null 2>&1 &&
+   ufw status 2>/dev/null | grep -q '^Status: active'; then
+  UFW_ACTIVE=1
+  FIREWALL_HANDLED=1
+  if ! ufw status 2>/dev/null | grep -Fq "\${UFW_COMMENT}"; then
+    ufw allow "\${UFW_RANGE}/udp" comment "\${UFW_COMMENT}"
+  fi
+fi
+
+if command -v firewall-cmd >/dev/null 2>&1 &&
+   firewall-cmd --state >/dev/null 2>&1; then
+  FIREWALLD_ACTIVE=1
+  FIREWALL_HANDLED=1
+  if ! firewall-cmd --permanent --query-port="\${PORT_RANGE}/udp" >/dev/null 2>&1; then
+    firewall-cmd --permanent --add-port="\${PORT_RANGE}/udp"
+    firewall-cmd --reload
+  fi
+fi
+
+if [[ "\${UFW_ACTIVE}" -eq 0 && "\${FIREWALLD_ACTIVE}" -eq 0 ]] &&
+   command -v iptables >/dev/null 2>&1 &&
+   iptables -S INPUT >/dev/null 2>&1; then
+  FIREWALL_HANDLED=1
+  IPT_RANGE="\${PORT_START}"
+  if [[ "\${PORT_START}" != "\${PORT_END}" ]]; then
+    IPT_RANGE="\${PORT_START}:\${PORT_END}"
+  fi
+  if ! iptables -C INPUT -p udp --dport "\${IPT_RANGE}" -m comment --comment "\${NFT_COMMENT}" -j ACCEPT 2>/dev/null; then
+    iptables -I INPUT 1 -p udp --dport "\${IPT_RANGE}" -m comment --comment "\${NFT_COMMENT}" -j ACCEPT
+  fi
+fi
+
+if [[ "\${UFW_ACTIVE}" -eq 0 && "\${FIREWALLD_ACTIVE}" -eq 0 ]] &&
+   command -v ip6tables >/dev/null 2>&1 &&
+   ip6tables -S INPUT >/dev/null 2>&1; then
+  FIREWALL_HANDLED=1
+  IPT_RANGE="\${PORT_START}"
+  if [[ "\${PORT_START}" != "\${PORT_END}" ]]; then
+    IPT_RANGE="\${PORT_START}:\${PORT_END}"
+  fi
+  if ! ip6tables -C INPUT -p udp --dport "\${IPT_RANGE}" -m comment --comment "\${NFT_COMMENT}" -j ACCEPT 2>/dev/null; then
+    ip6tables -I INPUT 1 -p udp --dport "\${IPT_RANGE}" -m comment --comment "\${NFT_COMMENT}" -j ACCEPT
+  fi
+fi
+
+if command -v nft >/dev/null 2>&1 &&
+   [[ "\${UFW_ACTIVE}" -eq 0 && "\${FIREWALLD_ACTIVE}" -eq 0 ]]; then
+  RULESET="\$(nft -j list ruleset)"
+  while IFS=\$'\\t' read -r FAMILY TABLE CHAIN; do
+    [[ -n "\${FAMILY}" ]] || continue
+    FIREWALL_HANDLED=1
+    if nft -a list chain "\${FAMILY}" "\${TABLE}" "\${CHAIN}" 2>/dev/null | grep -Fq "\${NFT_COMMENT}"; then
+      continue
+    fi
+    nft insert rule "\${FAMILY}" "\${TABLE}" "\${CHAIN}" udp dport "\${PORT_RANGE}" accept comment "\${NFT_COMMENT}"
+  done < <(jq -r '.nftables[]?.chain? | select(.hook == "input") | [.family, .table, .name] | @tsv' <<< "\${RULESET}")
+fi
+
+if [[ "\${FIREWALL_HANDLED}" -eq 1 ]]; then
+  echo "已在检测到的本机防火墙中放行 UDP \${PORT_RANGE}。"
+else
+  echo "未检测到受支持的活动本机防火墙；若启用了其他防火墙，请手动放行 UDP \${PORT_RANGE}。" >&2
+fi
+EOF
+chmod 0755 /usr/local/sbin/hysteria-firewall-open
+
+echo ">>> 配置本机 UDP 防火墙规则..."
+/usr/local/sbin/hysteria-firewall-open
 
 mkdir -p /etc/hysteria
 cat > /etc/hysteria/config.yaml <<EOF
@@ -124,9 +220,11 @@ if [[ "$OS" == "debian" ]]; then
 Description=Hysteria2 Server
 Wants=network-online.target
 After=network-online.target
+After=nftables.service firewalld.service ufw.service
 
 [Service]
 Type=simple
+ExecStartPre=/usr/local/sbin/hysteria-firewall-open
 ExecStart=/usr/local/bin/hysteria server -c /etc/hysteria/config.yaml
 Restart=always
 RestartSec=3
@@ -138,11 +236,7 @@ WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
   systemctl enable hysteria-server
-  if systemctl is-active --quiet hysteria-server; then
-    systemctl restart hysteria-server
-  else
-    systemctl start hysteria-server
-  fi
+  systemctl restart hysteria-server
 else
   cat > /etc/init.d/hysteria <<'EOF'
 #!/sbin/openrc-run
@@ -157,28 +251,45 @@ pidfile="/run/${RC_SVCNAME}.pid"
 
 depend() {
     need net
-    after firewall
+    after firewall nftables
+}
+
+start_pre() {
+    /usr/local/sbin/hysteria-firewall-open
 }
 EOF
   chmod 755 /etc/init.d/hysteria
   rc-update add hysteria default
-  if rc-service hysteria status >/dev/null 2>&1; then
-    rc-service hysteria restart
-  else
-    rc-service hysteria start
-  fi
+  rc-service hysteria restart || rc-service hysteria start
 fi
 
 echo
 echo "Hysteria v${HY_VERSION} 已安装。"
-echo "端口范围：UDP ${PORT_RANGE}（云安全组和本机防火墙需放行）"
-echo "服务端口跳跃依赖 nftables/iptables；脚本已安装 nftables。"
+echo "端口范围：UDP ${PORT_RANGE}（另需检查云安全组/网络 ACL）"
 if [[ "$OS" == "debian" ]]; then
-  systemctl --no-pager --full status hysteria-server || true
+  if ! systemctl is-active --quiet hysteria-server; then
+    systemctl --no-pager --full status hysteria-server || true
+    echo "Hysteria 服务未运行，请检查 journalctl -u hysteria-server" >&2
+    exit 1
+  fi
+  if ! systemctl is-enabled --quiet hysteria-server; then
+    echo "Hysteria 服务未设置开机自启" >&2
+    exit 1
+  fi
+  echo "服务状态：运行中；开机自启：已启用"
 else
-  rc-service hysteria status || true
+  if ! rc-service hysteria status; then
+    echo "Hysteria 服务未运行，请检查 /var/log/messages" >&2
+    exit 1
+  fi
+  if [[ ! -e /etc/runlevels/default/hysteria ]]; then
+    echo "Hysteria 服务未加入 default 启动级别" >&2
+    exit 1
+  fi
+  echo "服务状态：运行中；开机自启：已启用"
 fi
 echo
 echo "客户端分享链接（含密码，请勿公开）："
 echo "hysteria2://${PASSWORD}@${DOMAIN}:${PORT_START}/?sni=${DOMAIN}#${DOMAIN}"
 echo "如需客户端端口跳跃，请在客户端配置 server: ${DOMAIN}:${PORT_RANGE} 和 hopInterval: 30s。"
+echo "注意：还需在云厂商安全组/网络 ACL 放行 UDP ${PORT_RANGE}。"
