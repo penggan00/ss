@@ -36,10 +36,26 @@ fi
 CERT="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
 KEY="/etc/letsencrypt/live/${DOMAIN}/privkey.pem"
 HY_VERSION="2.14.1"
-HY_ARCH="amd64"
+case "$(uname -m)" in
+  x86_64|amd64)
+    HY_ARCH="amd64"
+    HY_SHA256="365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115"
+    ;;
+  aarch64|arm64)
+    HY_ARCH="arm64"
+    HY_SHA256="01dc94b66fbe0b59e8ccfcc9884bf86436f705aa85d5ad91b41e4392edc2ac18"
+    ;;
+  armv7l|armv7)
+    HY_ARCH="arm"
+    HY_SHA256="9bf65ae191a76abac803020cf6921c0e8d1d9207831dbd2fc326c432c78ab0c8"
+    ;;
+  *)
+    echo "暂不支持 CPU 架构：$(uname -m)（支持 x86_64、aarch64、armv7l）" >&2
+    exit 1
+    ;;
+esac
 HY_FILE="hysteria-linux-${HY_ARCH}-v${HY_VERSION}"
-HY_SHA256="365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115"
-BINARY_COMMIT="0f392486a8806d8656198f118e2fd5a0fa0a7582"
+BINARY_COMMIT="27ad32f0cefd76e707f1972ff91039dcffc85b4d"
 GITHUB_URL="https://github.com/penggan00/ss/raw/${BINARY_COMMIT}/${HY_FILE}"
 UPSTREAM_URL="https://github.com/HyNetworks/hysteria/releases/download/app/v${HY_VERSION}/hysteria-linux-${HY_ARCH}"
 TMP_BIN="$(mktemp)"
@@ -47,11 +63,6 @@ trap 'rm -f "$TMP_BIN"' EXIT
 
 if [[ "${EUID}" -ne 0 ]]; then
   echo "请以 root 身份运行" >&2
-  exit 1
-fi
-
-if [[ "$(uname -m)" != "x86_64" ]]; then
-  echo "此仓库目前只提供 amd64 二进制；当前架构：$(uname -m)" >&2
   exit 1
 fi
 
