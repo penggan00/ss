@@ -3,7 +3,6 @@ set -Eeuo pipefail
 
 if [[ "$#" -ne 3 ]]; then
   echo "用法：bash hysteria2-install.sh <域名> <端口或端口范围> <密码>" >&2
-  echo "示例：bash hysteria2-install.sh hy.example.com 51000-51200 '请替换为自定义密码'" >&2
   exit 2
 fi
 
@@ -17,7 +16,6 @@ if [[ ! "$DOMAIN" =~ ^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.([A-Za-z0-
 fi
 
 if [[ ! "$PORT_RANGE" =~ ^([0-9]{1,5})(-([0-9]{1,5}))?$ ]]; then
-  echo "端口格式无效，请用单端口或范围（例如 443 或 51000-51200）" >&2
   exit 2
 fi
 PORT_START=$((10#${BASH_REMATCH[1]}))
