@@ -40,7 +40,7 @@ HY_ARCH="amd64"
 HY_FILE="hysteria-linux-${HY_ARCH}-v${HY_VERSION}"
 HY_SHA256="365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115"
 BINARY_COMMIT="0f392486a8806d8656198f118e2fd5a0fa0a7582"
-GITHUB_URL="https://raw.githubusercontent.com/penggan00/ss/${BINARY_COMMIT}/${HY_FILE}"
+GITHUB_URL="https://github.com/penggan00/ss/raw/${BINARY_COMMIT}/${HY_FILE}"
 UPSTREAM_URL="https://github.com/HyNetworks/hysteria/releases/download/app/v${HY_VERSION}/hysteria-linux-${HY_ARCH}"
 TMP_BIN="$(mktemp)"
 trap 'rm -f "$TMP_BIN"' EXIT
