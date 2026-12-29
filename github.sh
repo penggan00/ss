@@ -20,6 +20,7 @@ declare -A FILES_TO_MONITOR=(
     ["usd.py"]="https://raw.githubusercontent.com/penggan00/rss/main/usd.py"
     ["qq.py"]="https://raw.githubusercontent.com/penggan00/rss/main/qq.py"
     ["mail.py"]="https://raw.githubusercontent.com/penggan00/rss/main/mail.py"
+    ["run_bots.py"]="https://raw.githubusercontent.com/penggan00/rss/main/run_bots.py"
 
     ["rss.sh"]="https://raw.githubusercontent.com/penggan00/rss/main/rss.sh"
     ["usd.sh"]="https://raw.githubusercontent.com/penggan00/rss/main/usd.sh"
