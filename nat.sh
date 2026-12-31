@@ -9,11 +9,13 @@ usage() {
   cat <<'EOF'
 用法:
   sudo bash nat.sh -4 IPv4 [-6 IPv6] -p 端口/协议[,端口/协议...]
+  bash <(curl -fsSL https://raw.githubusercontent.com/penggan00/ss/main/nat.sh) del
 
 选项:
   -4 <IPv4>       设置落地机 IPv4
   -6 <IPv6>       设置落地机 IPv6
   -p <规则列表>   格式：51210/udp,51211/udp,60000/tcp
+  del             删除本脚本安装的规则和开机服务
   -h, --help      显示帮助
 
 示例:
@@ -21,6 +23,80 @@ usage() {
   sudo bash nat.sh -4 203.0.113.101 -6 2001:db8::10 -p 51210/udp,60000/tcp
 EOF
 }
+
+remove_family() {
+  local bin="$1"
+  local family="$2"
+  local entry table parent chain
+  command -v "$bin" >/dev/null 2>&1 || return 0
+
+  for entry in \
+    "nat PREROUTING RELAY_${family}_PRE" \
+    "nat POSTROUTING RELAY_${family}_POST" \
+    "filter FORWARD RELAY_${family}_FORWARD"
+  do
+    read -r table parent chain <<< "$entry"
+
+    while "$bin" -t "$table" -C "$parent" -j "$chain" 2>/dev/null; do
+      "$bin" -t "$table" -D "$parent" -j "$chain"
+    done
+
+    "$bin" -t "$table" -F "$chain" 2>/dev/null || true
+    "$bin" -t "$table" -X "$chain" 2>/dev/null || true
+  done
+}
+
+remove_forwarding() {
+  [[ $EUID -eq 0 ]] || {
+    echo "错误：请使用 root 权限运行卸载命令。" >&2
+    exit 1
+  }
+
+  if command -v systemctl >/dev/null 2>&1 &&
+     [[ -f /etc/systemd/system/relay-forward.service ]]; then
+    systemctl disable --now relay-forward.service 2>/dev/null || true
+    rm -f /etc/systemd/system/relay-forward.service
+    if [[ -d /run/systemd/system ]]; then
+      systemctl daemon-reload
+    fi
+  fi
+
+  if command -v rc-service >/dev/null 2>&1 &&
+     [[ -f /etc/init.d/relay-forward ]]; then
+    rc-service relay-forward stop 2>/dev/null || true
+    if command -v rc-update >/dev/null 2>&1; then
+      rc-update del relay-forward default 2>/dev/null || true
+    fi
+    rm -f /etc/init.d/relay-forward
+  fi
+
+  remove_family iptables V4
+  remove_family ip6tables V6
+
+  rm -f /usr/local/sbin/relay-forward-apply
+  rm -f /etc/relay-forward/config
+  rmdir /etc/relay-forward 2>/dev/null || true
+  rm -f /etc/sysctl.d/99-relay-forward.conf
+
+  if [[ -f /etc/sysctl.conf ]]; then
+    sed -i \
+      -e '/^[[:space:]]*net\.ipv4\.ip_forward[[:space:]]*=[[:space:]]*1[[:space:]]*$/d' \
+      -e '/^[[:space:]]*net\.ipv6\.conf\.all\.forwarding[[:space:]]*=[[:space:]]*1[[:space:]]*$/d' \
+      /etc/sysctl.conf
+  fi
+
+  echo "已停止服务并清理脚本创建的转发规则。"
+  echo "已清理脚本持久化的转发设置；当前运行中的内核转发值未更改，以免影响其他服务。"
+}
+
+if [[ "${1:-}" == "del" ]]; then
+  [[ $# -eq 1 ]] || {
+    echo "用法：bash nat.sh del" >&2
+    exit 2
+  }
+  remove_forwarding
+  exit 0
+fi
 
 while (($#)); do
   case "$1" in
@@ -110,6 +186,12 @@ detect_distro() {
 }
 
 DISTRO="$(detect_distro)"
+
+if [[ "$DISTRO" == "debian" ]] &&
+   { ! command -v systemctl >/dev/null 2>&1 || [[ ! -d /run/systemd/system ]]; }; then
+  echo "错误：Debian 安装需要正在运行的 systemd；未修改系统配置。"
+  exit 1
+fi
 
 if ! command -v python3 >/dev/null 2>&1 ||
    ! command -v iptables >/dev/null 2>&1 ||
@@ -253,15 +335,6 @@ fi
 sysctl -p /etc/sysctl.d/99-relay-forward.conf >/dev/null
 
 if [[ -f /etc/alpine-release ]]; then
-  touch /etc/sysctl.conf
-  sed -i '/^net\.ipv4\.ip_forward=/d' /etc/sysctl.conf
-  echo "net.ipv4.ip_forward=1" >> /etc/sysctl.conf
-
-  if [[ -n "$IP6" ]]; then
-    sed -i '/^net\.ipv6\.conf\.all\.forwarding=/d' /etc/sysctl.conf
-    echo "net.ipv6.conf.all.forwarding=1" >> /etc/sysctl.conf
-  fi
-
   cat > /etc/init.d/relay-forward <<'OPENRC'
 #!/sbin/openrc-run
 description="Relay IPv4 and IPv6 port forwarding"
