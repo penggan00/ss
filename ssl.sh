@@ -28,7 +28,8 @@ tmp_script=$(mktemp)
 cleanup() {
   rm -f "$tmp_script"
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 script_url="https://raw.githubusercontent.com/penggan00/ss/main/ssl.bash"
 if command -v wget >/dev/null 2>&1; then
