@@ -14,13 +14,13 @@ usage() {
 选项:
   -4 <IPv4>       设置落地机 IPv4
   -6 <IPv6>       设置落地机 IPv6
-  -p <规则列表>   格式：51210/udp,51211/udp,60000/tcp
+  -p <规则列表>   格式：88888/udp,77777/udp,60000/tcp
   del             删除本脚本安装的规则和开机服务
   -h, --help      显示帮助
 
 示例:
-  sudo bash nat.sh -4 203.0.113.101 -p 51210/udp,51211/udp,60000/tcp
-  sudo bash nat.sh -4 203.0.113.101 -6 2001:db8::10 -p 51210/udp,60000/tcp
+  sudo bash nat.sh -4 1.1.1.1 -p 88888/udp,77777/udp,60000/tcp
+  sudo bash nat.sh -4 1.1.1.1 -6 2001:db8::10 -p 88888/udp,60000/tcp
 EOF
 }
 
@@ -131,14 +131,14 @@ done
   { echo "错误：必须使用 -4、-6 或同时使用两者指定落地机地址"; exit 1; }
 
 [[ -n "$PORTS" ]] ||
-  { echo "错误：必须使用 -p，例如 -p 51210/udp,60000/tcp"; exit 1; }
+  { echo "错误：必须使用 -p，例如 -p 88888/udp,60000/tcp"; exit 1; }
 
 [[ $EUID -eq 0 ]] ||
   { echo "错误：请使用 root 权限运行"; exit 1; }
 
 # 校验端口和协议格式。
 if [[ ! "$PORTS" =~ ^[0-9]+/(tcp|udp)(,[0-9]+/(tcp|udp))*$ ]]; then
-  echo "错误：-p 格式无效，请使用端口/协议，例如 51210/udp,60000/tcp"
+  echo "错误：-p 格式无效，请使用端口/协议，例如 88888/udp,60000/tcp"
   exit 1
 fi
 
