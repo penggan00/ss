@@ -1,8 +1,121 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+uninstall_hysteria() {
+  if [[ "${EUID}" -ne 0 ]]; then
+    echo "请以 root 身份运行" >&2
+    exit 1
+  fi
+
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now hysteria-server 2>/dev/null || true
+    rm -f /etc/systemd/system/hysteria-server.service
+    systemctl daemon-reload
+  elif command -v rc-service >/dev/null 2>&1; then
+    rc-service hysteria stop 2>/dev/null || true
+    rc-update del hysteria default 2>/dev/null || true
+    rm -f /etc/init.d/hysteria
+  fi
+
+  if [[ -f /etc/hysteria/config.yaml ]]; then
+    local listen_ports port_start port_end port_range ipt_range ufw_range
+    local ufw_comment rule_comment
+    listen_ports="$(sed -n 's/^listen:[[:space:]]*//p' /etc/hysteria/config.yaml | head -n 1)"
+    listen_ports="${listen_ports#:}"
+    if [[ ! "$listen_ports" =~ ^([0-9]{1,5})(-([0-9]{1,5}))?$ ]]; then
+      echo "无法从 /etc/hysteria/config.yaml 解析监听端口，未清理防火墙规则。" >&2
+      exit 1
+    fi
+
+    port_start=$((10#${BASH_REMATCH[1]}))
+    port_end="${BASH_REMATCH[3]:-${BASH_REMATCH[1]}}"
+    port_end=$((10#$port_end))
+    if (( port_start < 1 || port_end > 65535 || port_start > port_end )); then
+      echo "配置中的监听端口范围无效，未清理防火墙规则。" >&2
+      exit 1
+    fi
+
+    port_range="$port_start"
+    ipt_range="$port_start"
+    ufw_range="$port_start"
+    if (( port_start != port_end )); then
+      port_range="${port_start}-${port_end}"
+      ipt_range="${port_start}:${port_end}"
+      ufw_range="${port_start}:${port_end}"
+    fi
+    ufw_comment="Hysteria2-${port_start}-${port_end}"
+    rule_comment="hysteria2-${port_start}-${port_end}"
+
+    if command -v ufw >/dev/null 2>&1 &&
+       ufw status 2>/dev/null | grep -q '^Status: active'; then
+      while IFS= read -r rule_number; do
+        [[ -n "$rule_number" ]] && ufw --force delete "$rule_number"
+      done < <(
+        ufw status numbered 2>/dev/null |
+          awk -v marker="$ufw_comment" -v udp_range="${ufw_range}/udp" \
+            'index($0, marker) { for (i=1; i<=NF; i++) if ($i == udp_range) { line=$0; sub(/^\[[[:space:]]*/, "", line); sub(/\].*$/, "", line); print line; break } }' |
+          sort -rn
+      )
+    fi
+
+    if command -v firewall-cmd >/dev/null 2>&1 &&
+       firewall-cmd --state >/dev/null 2>&1; then
+      if firewall-cmd --permanent --query-port="${port_range}/udp" >/dev/null 2>&1; then
+        firewall-cmd --permanent --remove-port="${port_range}/udp"
+        firewall-cmd --reload
+      elif firewall-cmd --query-port="${port_range}/udp" >/dev/null 2>&1; then
+        firewall-cmd --remove-port="${port_range}/udp"
+      fi
+    fi
+
+    for ipt in iptables ip6tables; do
+      if command -v "$ipt" >/dev/null 2>&1 &&
+         "$ipt" -S INPUT >/dev/null 2>&1; then
+        while "$ipt" -C INPUT -p udp --dport "$ipt_range" \
+            -m comment --comment "$rule_comment" -j ACCEPT 2>/dev/null; do
+          "$ipt" -D INPUT -p udp --dport "$ipt_range" \
+            -m comment --comment "$rule_comment" -j ACCEPT
+        done
+      fi
+    done
+
+    if command -v nft >/dev/null 2>&1; then
+      while IFS=$'\t' read -r family table chain handle; do
+        [[ -n "$handle" ]] &&
+          nft delete rule "$family" "$table" "$chain" handle "$handle"
+      done < <(
+        nft -a list ruleset 2>/dev/null |
+          awk -v marker="$rule_comment" -v port_range="$port_range" '
+            /^table / { family=$2; table=$3; sub(/\{.*/, "", table) }
+            /^[[:space:]]*chain / { chain=$2; sub(/\{.*/, "", chain) }
+            index($0, marker) && $0 ~ ("udp dport " port_range "([[:space:]]|$)") && index($0, "handle ") {
+              for (i=1; i<NF; i++) if ($i=="handle") {
+                print family "\t" table "\t" chain "\t" $(i+1)
+                break
+              }
+            }'
+      )
+    fi
+  fi
+
+  rm -f /usr/local/bin/hysteria /var/log/hysteria.log /var/log/hysteria.err
+  rm -f /usr/local/sbin/hysteria-firewall-open
+  rm -rf /etc/hysteria
+
+  echo "Hysteria 服务、二进制、配置、独立日志及匹配的本机 UDP 防火墙规则已删除；TCP 规则和证书未删除。"
+}
+
+if [[ "${1:-}" == "del" ]]; then
+  if [[ "$#" -ne 1 ]]; then
+    echo "用法：bash hysteria2-install.sh del" >&2
+    exit 2
+  fi
+  uninstall_hysteria
+  exit 0
+fi
+
 if [[ "$#" -ne 3 ]]; then
-  echo "用法：bash hysteria2-install.sh <域名> <端口或端口范围> <密码>" >&2
+  echo "用法：bash hysteria2-install.sh <域名> <端口或端口范围> <密码> 或 bash hysteria2-install.sh del" >&2
   exit 2
 fi
 
