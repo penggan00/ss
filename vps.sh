@@ -1,11 +1,11 @@
-#!/bin/bash
+#!/bin/sh
 set -e
 
 if [ $# -eq 0 ]; then
     echo "❌ 错误：请提供 SSH 公钥作为参数"
     echo ""
     echo "用法："
-    echo 'bash <(curl -sL https://raw.githubusercontent.com/penggan00/ss/main/vps.sh) "公钥内容"'
+    echo 'curl -fsSL https://raw.githubusercontent.com/penggan00/ss/main/vps.sh | sh -s -- "公钥内容"'
     exit 1
 fi
 
@@ -73,6 +73,46 @@ install_openssh() {
 
         echo "✅ OpenSSH 安装完成"
     fi
+}
+
+install_alpine_tools() {
+    echo ""
+    echo "========================================="
+    echo "📦 检查 Alpine 所需工具"
+    echo "========================================="
+
+    if ! command -v bash >/dev/null 2>&1; then
+        apk add --no-cache bash
+    fi
+
+    if ! command -v nano >/dev/null 2>&1; then
+        apk add --no-cache nano
+    fi
+
+    if ! command -v ufw >/dev/null 2>&1; then
+        apk add --no-cache ufw
+    fi
+}
+
+configure_default_editor() {
+    mkdir -p /etc/profile.d
+    cat > /etc/profile.d/00-editor.sh <<'EOF'
+export EDITOR=nano
+export VISUAL=nano
+EOF
+    chmod 644 /etc/profile.d/00-editor.sh
+
+    if [ "$OS_TYPE" != "alpine" ] && command -v update-alternatives >/dev/null 2>&1; then
+        NANO_PATH="$(command -v nano)"
+        if update-alternatives --list editor 2>/dev/null | grep -Fxq "$NANO_PATH"; then
+            update-alternatives --set editor "$NANO_PATH"
+        else
+            update-alternatives --install /usr/bin/editor editor "$NANO_PATH" 100
+            update-alternatives --set editor "$NANO_PATH"
+        fi
+    fi
+
+    echo "✅ nano 已设为默认编辑器"
 }
 
 setup_ssh_keys() {
@@ -310,16 +350,18 @@ install_debian_tools() {
     apt-get install -y \
         curl \
         wget \
-        nano \
         htop \
         git \
         ufw
+
+    if ! command -v nano >/dev/null 2>&1; then
+        apt-get install -y nano
+    fi
 
     echo ""
     echo "✅ 已安装："
     echo "  curl"
     echo "  wget"
-    echo "  nano"
     echo "  htop"
     echo "  git"
     echo "  ufw"
@@ -336,24 +378,71 @@ configure_ufw() {
     echo "🔥 配置 UFW"
     echo "========================================="
 
+    if [ "$OS_TYPE" = "alpine" ]; then
+        if ! command -v rc-update >/dev/null 2>&1 || ! command -v rc-service >/dev/null 2>&1; then
+            echo "❌ Alpine 未检测到 OpenRC，无法保证 UFW 开机启动"
+            exit 1
+        fi
+    elif ! command -v systemctl >/dev/null 2>&1 && { [ ! -x /etc/init.d/ufw ] || ! command -v update-rc.d >/dev/null 2>&1; }; then
+        echo "❌ 未检测到可用的服务管理器，无法保证 UFW 开机启动"
+        exit 1
+    fi
+
+    echo "⚠️ 重置现有 UFW 规则，只保留指定入站端口"
+    ufw --force reset
+
+    ufw default deny incoming
+    ufw default allow outgoing
+    ufw default deny routed
+
+    ufw allow 22/tcp
     ufw allow 222/tcp
     ufw allow 80/tcp
     ufw allow 443/tcp
-
-    echo ""
-    echo "当前 UFW 规则："
-
-    ufw status numbered || true
-
-    echo ""
-    echo "⚠️ 启用 UFW..."
+    ufw allow 443/udp
 
     ufw --force enable
 
-    echo ""
-    echo "✅ UFW 已启用"
+    if [ "$OS_TYPE" = "alpine" ]; then
+        if [ ! -x /etc/init.d/ufw ]; then
+            cat > /etc/init.d/ufw <<'EOF'
+#!/sbin/openrc-run
+description="UFW firewall"
 
-    ufw status numbered
+depend() {
+    need localmount
+    before networking
+}
+
+start() {
+    ebegin "Starting UFW"
+    /usr/sbin/ufw --force enable
+    eend $?
+}
+
+stop() {
+    ebegin "Stopping UFW"
+    /usr/sbin/ufw disable
+    eend $?
+}
+EOF
+            chmod 755 /etc/init.d/ufw
+        fi
+
+        rc-update add ufw default
+        rc-service ufw start
+    elif command -v systemctl >/dev/null 2>&1; then
+        systemctl enable ufw
+    elif [ -x /etc/init.d/ufw ] && command -v update-rc.d >/dev/null 2>&1; then
+        update-rc.d ufw defaults
+    else
+        echo "❌ 无法配置 UFW 开机启动"
+        exit 1
+    fi
+
+    echo ""
+    echo "✅ UFW 已启用并配置为开机启动"
+    ufw status verbose
 }
 
 configure_timezone() {
@@ -397,6 +486,9 @@ configure_docker_alias() {
 }
 
 install_openssh
+if [ "$OS_TYPE" = "alpine" ]; then
+    install_alpine_tools
+fi
 setup_ssh_keys
 prepare_ssh_config
 clean_ssh_config
@@ -408,8 +500,12 @@ check_ssh_port
 
 if [ "$OS_TYPE" = "debian" ] || [ "$OS_TYPE" = "ubuntu" ]; then
     install_debian_tools
+    configure_default_editor
     configure_ufw
     configure_timezone
+else
+    configure_default_editor
+    configure_ufw
 fi
 
 configure_docker_alias
@@ -436,9 +532,12 @@ echo ""
 if [ "$OS_TYPE" = "alpine" ]; then
     echo "🐧 Alpine："
     echo "  OpenSSH：已配置"
+    echo "  Bash：已安装"
+    echo "  nano：默认编辑器"
     echo "  BBR：不安装"
 else
     echo "🐧 Debian/Ubuntu："
+    echo "  nano：默认编辑器"
     echo "  fail2ban：不安装"
     echo "  BBR：不安装"
     echo "  时区：Asia/Singapore"
@@ -452,12 +551,11 @@ echo "========================================="
 
 echo ""
 echo "请确认云服务器安全组已经放行："
+echo "  TCP 22"
 echo "  TCP 222"
-
-if [ "$OS_TYPE" = "debian" ] || [ "$OS_TYPE" = "ubuntu" ]; then
-    echo "  TCP 80"
-    echo "  TCP 443"
-fi
+echo "  TCP 80"
+echo "  TCP 443"
+echo "  UDP 443"
 
 echo ""
 echo "不要关闭当前 SSH 会话！"
