@@ -252,8 +252,9 @@ EOF
 
 install_xray_and_config() {
   check_debian
-  require_command curl || install_dependencies
-  require_command unzip || install_dependencies
+  if ! require_command curl || ! require_command unzip || ! require_command openssl; then
+    install_dependencies
+  fi
 
   local arch
   arch="$(detect_arch)"
@@ -284,8 +285,13 @@ install_xray_and_config() {
   fi
 
   mkdir -p "$STATE_DIR"
+  local provided_uuid="${uuid:-}"
   local uuid sni tcp_port xhttp_port
-  uuid="$("${XRAY_DIR}/xray" uuid)"
+  uuid="${provided_uuid:-$("${XRAY_DIR}/xray" uuid)}"
+  if [[ ! "$uuid" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
+    echo "UUID 格式无效，必须是标准的 8-4-4-4-12 UUID。" >&2
+    exit 1
+  fi
   sni="${reym:-apple.com}"
 
   local tcp_port_file="${STATE_DIR}/tcp.port"
@@ -368,12 +374,49 @@ show_links() {
 }
 
 uninstall() {
-  systemctl disable --stop xray-vless.service >/dev/null 2>&1 || true
+  if systemctl is-active --quiet xray-vless.service; then
+    systemctl stop xray-vless.service || {
+      echo "无法停止 xray-vless.service，未删除文件。" >&2
+      exit 1
+    }
+  fi
+  if systemctl is-enabled --quiet xray-vless.service; then
+    systemctl disable xray-vless.service || {
+      echo "无法禁用 xray-vless.service，未删除文件。" >&2
+      exit 1
+    }
+  fi
+
+  local process_pattern="^${XRAY_DIR}/xray run -config ${CONFIG_FILE}$"
+  local pids pid
+  pids="$(pgrep -f "$process_pattern" || true)"
+  if [[ -n "$pids" ]]; then
+    while IFS= read -r pid; do
+      [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true
+    done <<< "$pids"
+    for _ in {1..5}; do
+      pgrep -f "$process_pattern" >/dev/null || break
+      sleep 1
+    done
+    pids="$(pgrep -f "$process_pattern" || true)"
+    if [[ -n "$pids" ]]; then
+      while IFS= read -r pid; do
+        [[ -n "$pid" ]] && kill -KILL "$pid" 2>/dev/null || true
+      done <<< "$pids"
+      sleep 1
+      if pgrep -f "$process_pattern" >/dev/null; then
+        echo "仍有 Xray 进程运行，未删除配置文件。" >&2
+        exit 1
+      fi
+    fi
+  fi
+
+  systemctl reset-failed xray-vless.service >/dev/null 2>&1 || true
   rm -f "$SERVICE_FILE"
   systemctl daemon-reload
   rm -rf "$STATE_DIR" "$CONFIG_DIR"
   rm -f "${XRAY_DIR}/xray"
-  echo "已卸载 VLESS 配置和 Xray 程序。"
+  echo "已停止并禁用 VLESS 服务，删除配置和 Xray 程序。"
 }
 
 case "${1:-install}" in
@@ -400,6 +443,7 @@ case "${1:-install}" in
   vlpt=443 bash vless.sh      安装 TCP Reality
   xhpt=8443 bash vless.sh     安装 XHTTP Reality
   vlpt=443 xhpt=8443 bash vless.sh
+  uuid=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx bash vless.sh
   reym=www.microsoft.com bash vless.sh
   bash vless.sh status
   bash vless.sh links
