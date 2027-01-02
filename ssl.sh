@@ -75,6 +75,16 @@ install_dependencies() {
   fi
 }
 
+install_certbot_dependencies() {
+  if [[ "$PLATFORM" == "alpine" ]]; then
+    apk add --no-cache certbot certbot-dns-cloudflare busybox-openrc
+  else
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y certbot python3-certbot-dns-cloudflare
+  fi
+}
+
 nginx_reload_if_running() {
   if [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
     if systemctl is-active --quiet nginx; then
@@ -185,10 +195,13 @@ fi
 usage() {
   cat <<'USAGE'
 用法：
-  bash ssl.sh -e 邮箱 -d 基础域名 -s 子域名列表 -p 端口列表 -t CloudflareToken
+  bash ssl.sh -e 邮箱 -d 基础域名 -s 子域名列表 -t CloudflareToken [-p 端口列表]
 
 部署示例：
   bash ssl.sh -e admin@example.com -d web.xyz -s "rsshub,ltv,alist" -p "8073,8080,5244" -t 'CloudflareToken'
+
+仅申请和自动续期证书（不安装或配置 Nginx）：
+  bash ssl.sh -e admin@example.com -d web.xyz -s "rsshub,ltv,alist" -t 'CloudflareToken'
 
 删除示例：
   bash ssl.sh del rsshub.web.xyz
@@ -201,8 +214,9 @@ Alpine 精简系统首次运行时先下载 ssl.sh 到本地，再用 sh 启动�
 Bash 可用时也可直接运行：bash -c "$(curl -fsSL https://raw.githubusercontent.com/penggan00/ss/main/ssl.sh)" _ -h
 
 说明：
-  -s 和 -p 以逗号分隔，数量必须相同。
+  -s 和 -p 以逗号分隔；提供 -p 时，子域名和端口数量必须相同。
   例如 rsshub 对 8073，ltv 对 8080，alist 对 5244。
+  未提供 -p 时，只申请证书并配置自动续期，不安装或配置 Nginx。
 USAGE
 }
 
@@ -237,7 +251,7 @@ require_root
 detect_platform
 
 if [[ -z "$EMAIL" || -z "$BASE_DOMAIN" || -z "$SUBDOMAINS" ||
-      -z "$APP_PORTS" || -z "$CF_API_TOKEN" ]]; then
+      -z "$CF_API_TOKEN" ]]; then
   usage >&2
   exit 2
 fi
@@ -255,18 +269,25 @@ if [[ ! "$BASE_DOMAIN" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]
   exit 1
 fi
 
-if [[ "$SUBDOMAINS" == ,* || "$SUBDOMAINS" == *, || "$SUBDOMAINS" == *,,* ||
-      "$APP_PORTS" == ,* || "$APP_PORTS" == *, || "$APP_PORTS" == *,,* ]]; then
-  echo "子域名和端口列表不能包含空项目。" >&2
+if [[ "$SUBDOMAINS" == ,* || "$SUBDOMAINS" == *, || "$SUBDOMAINS" == *,,* ]]; then
+  echo "子域名列表不能包含空项目。" >&2
   exit 2
 fi
 
 IFS=',' read -ra SUBDOMAIN_LIST <<< "$SUBDOMAINS"
-IFS=',' read -ra APP_PORT_LIST <<< "$APP_PORTS"
-
-if (( ${#SUBDOMAIN_LIST[@]} != ${#APP_PORT_LIST[@]} )); then
-  echo "子域名数量与端口数量必须一致。" >&2
-  exit 2
+CERT_ONLY=0
+if [[ -n "$APP_PORTS" ]]; then
+  if [[ "$APP_PORTS" == ,* || "$APP_PORTS" == *, || "$APP_PORTS" == *,,* ]]; then
+    echo "端口列表不能包含空项目。" >&2
+    exit 2
+  fi
+  IFS=',' read -ra APP_PORT_LIST <<< "$APP_PORTS"
+  if (( ${#SUBDOMAIN_LIST[@]} != ${#APP_PORT_LIST[@]} )); then
+    echo "子域名数量与端口数量必须一致。" >&2
+    exit 2
+  fi
+else
+  CERT_ONLY=1
 fi
 
 if [[ ! "$CF_API_TOKEN" =~ ^[A-Za-z0-9_-]+$ ]]; then
@@ -276,30 +297,36 @@ fi
 
 for i in "${!SUBDOMAIN_LIST[@]}"; do
   SUBDOMAIN="${SUBDOMAIN_LIST[$i],,}"
-  APP_PORT="${APP_PORT_LIST[$i]}"
   SUBDOMAIN="${SUBDOMAIN//[[:space:]]/}"
-  APP_PORT="${APP_PORT//[[:space:]]/}"
 
   if [[ ! "$SUBDOMAIN" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?))*$ ]]; then
     echo "子域名格式不正确：$SUBDOMAIN" >&2
     exit 1
   fi
 
-  if [[ ! "$APP_PORT" =~ ^[0-9]+$ ]]; then
-    echo "端口格式不正确：$APP_PORT" >&2
-    exit 1
-  fi
-  APP_PORT_NUMBER=$((10#$APP_PORT))
-  if (( APP_PORT_NUMBER < 1 || APP_PORT_NUMBER > 65535 )); then
-    echo "端口格式不正确：$APP_PORT" >&2
-    exit 1
+  if (( CERT_ONLY == 0 )); then
+    APP_PORT="${APP_PORT_LIST[$i]}"
+    APP_PORT="${APP_PORT//[[:space:]]/}"
+    if [[ ! "$APP_PORT" =~ ^[0-9]+$ ]]; then
+      echo "端口格式不正确：$APP_PORT" >&2
+      exit 1
+    fi
+    APP_PORT_NUMBER=$((10#$APP_PORT))
+    if (( APP_PORT_NUMBER < 1 || APP_PORT_NUMBER > 65535 )); then
+      echo "端口格式不正确：$APP_PORT" >&2
+      exit 1
+    fi
+    APP_PORT_LIST[$i]="$APP_PORT_NUMBER"
   fi
 
   SUBDOMAIN_LIST[$i]="$SUBDOMAIN"
-  APP_PORT_LIST[$i]="$APP_PORT_NUMBER"
 done
 
-install_dependencies
+if (( CERT_ONLY == 1 )); then
+  install_certbot_dependencies
+else
+  install_dependencies
+fi
 
 CF_CREDENTIAL_DIR="/root/.secrets/certbot"
 CF_CREDENTIAL="$CF_CREDENTIAL_DIR/cloudflare.ini"
@@ -308,6 +335,59 @@ umask 077
 printf 'dns_cloudflare_api_token = %s\n' "$CF_API_TOKEN" > "$CF_CREDENTIAL"
 chmod 600 "$CF_CREDENTIAL"
 unset CF_API_TOKEN
+
+obtain_certificate() {
+  local domain="$1"
+  local cert_dir="/etc/letsencrypt/live/$domain"
+
+  if [[ -s "$cert_dir/fullchain.pem" && -s "$cert_dir/privkey.pem" ]]; then
+    echo "检测到现有证书，跳过申请：$domain"
+  else
+    certbot certonly \
+      --non-interactive \
+      --agree-tos \
+      --email "$EMAIL" \
+      --authenticator dns-cloudflare \
+      --dns-cloudflare-credentials "$CF_CREDENTIAL" \
+      --dns-cloudflare-propagation-seconds 30 \
+      --cert-name "$domain" \
+      --domain "$domain"
+  fi
+
+  if [[ ! -s "$cert_dir/fullchain.pem" || ! -s "$cert_dir/privkey.pem" ]]; then
+    echo "证书文件不存在：$domain" >&2
+    exit 1
+  fi
+}
+
+if (( CERT_ONLY == 1 )); then
+  for SUBDOMAIN in "${SUBDOMAIN_LIST[@]}"; do
+    DOMAIN="$SUBDOMAIN.$BASE_DOMAIN"
+    echo
+    echo "准备申请证书：$DOMAIN"
+    obtain_certificate "$DOMAIN"
+    echo "证书就绪：$DOMAIN"
+  done
+
+  if [[ "$PLATFORM" == "alpine" ]]; then
+    install -d -m 755 /etc/periodic/daily
+    cat > /etc/periodic/daily/ss-certbot-renew <<'CRON'
+#!/bin/sh
+exec certbot renew
+CRON
+    chmod 755 /etc/periodic/daily/ss-certbot-renew
+    rc-update add crond default
+    rc-service crond start
+    echo "自动续签：/etc/periodic/daily/ss-certbot-renew（OpenRC crond）"
+  else
+    systemctl enable --now certbot.timer
+    echo "自动续签：certbot.timer"
+  fi
+
+  echo
+  echo "证书凭据： $CF_CREDENTIAL"
+  exit 0
+fi
 
 if [[ "$PLATFORM" == "debian" && -L /etc/nginx/sites-enabled/default ]]; then
   rm -f /etc/nginx/sites-enabled/default
@@ -356,24 +436,7 @@ for i in "${!SUBDOMAIN_LIST[@]}"; do
   echo "  域名：$DOMAIN"
   echo "  反代：http://127.0.0.1:$APP_PORT"
 
-  if [[ -s "$CERT_DIR/fullchain.pem" && -s "$CERT_DIR/privkey.pem" ]]; then
-    echo "检测到现有证书，跳过申请：$DOMAIN"
-  else
-    certbot certonly \
-      --non-interactive \
-      --agree-tos \
-      --email "$EMAIL" \
-      --authenticator dns-cloudflare \
-      --dns-cloudflare-credentials "$CF_CREDENTIAL" \
-      --dns-cloudflare-propagation-seconds 30 \
-      --cert-name "$DOMAIN" \
-      --domain "$DOMAIN"
-  fi
-
-  if [[ ! -s "$CERT_DIR/fullchain.pem" || ! -s "$CERT_DIR/privkey.pem" ]]; then
-    echo "证书文件不存在：$DOMAIN" >&2
-    exit 1
-  fi
+  obtain_certificate "$DOMAIN"
 
   if [[ -f "$SITE_AVAILABLE" ]]; then
     BACKUP="$SITE_AVAILABLE.bak.$(date +%Y%m%d%H%M%S)"
